@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1125">
+<link rel="stylesheet" href="./assets/app.css?v=1126">
 </head>
 <body>
 
@@ -24,7 +24,7 @@
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M10.5 10.5 14 14M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
           <input type="search" id="searchInput" placeholder="搜索" autocomplete="off" aria-label="搜索日程">
         </div>
-        <button class="tool-link" id="fsBtn" type="button" title="字号">Aa</button>
+        <button class="tool-link gear" id="fsBtn" type="button" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
         <button class="tool-link" id="exportBtn" type="button">导出</button>
         <div class="side-user" id="railUser"></div>
         <button class="plus lg" id="addBtn" type="button" aria-label="新建日程">＋</button>
@@ -58,61 +58,71 @@
   </aside>
 </div>
 
+<div class="popover-scrim" id="spScrim" hidden></div>
 <div class="popover-scrim" id="popoverScrim" hidden></div>
 <div class="popover" id="dayPopover" hidden></div>
 
-<div class="setpanel" id="setPanel" hidden>
+  <div class="setpanel" id="setPanel" hidden role="dialog" aria-label="设置">
   <div class="sp-head"><b>设置</b><button type="button" id="setClose">完成</button></div>
-  <div class="sp-body">
-    <div class="sp-sec">日历显示</div>
-    <div class="sp-row">
-      <span class="sp-name">时钟</span>
-      <div class="sp-step">
-        <button type="button" data-k="clock" data-d="-1">−</button><b id="vClock">28</b><button type="button" data-k="clock" data-d="1">+</button>
-      </div>
-      <select id="fClock" data-k="fontClock"></select>
+  <div class="sp-main">
+    <nav class="sp-nav" id="spNav" role="tablist">
+      <button type="button" class="sp-nav-item on" data-pane="display" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>日历显示</button>
+      <button type="button" class="sp-nav-item" data-pane="net" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.6h2"/></svg>手机与局域网</button>
+      <button type="button" class="sp-nav-item" data-pane="logs" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg>操作记录<em class="sp-nav-em" id="spLogCount"></em></button>
+    </nav>
+    <div class="sp-content">
+      <section class="sp-pane on" data-pane="display">
+        <div class="sp-row">
+          <span class="sp-name">时钟</span>
+          <div class="sp-step">
+            <button type="button" data-k="clock" data-d="-1">−</button><b id="vClock">28</b><button type="button" data-k="clock" data-d="1">+</button>
+          </div>
+          <select id="fClock" data-k="fontClock"></select>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name">阳历</span>
+          <div class="sp-step">
+            <button type="button" data-k="num" data-d="-1">−</button><b id="vNum">21</b><button type="button" data-k="num" data-d="1">+</button>
+          </div>
+          <select id="fNum" data-k="fontNum"></select>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name">星期</span>
+          <div class="sp-step">
+            <button type="button" data-k="head" data-d="-1">−</button><b id="vHead">15</b><button type="button" data-k="head" data-d="1">+</button>
+          </div>
+          <select id="fHead" data-k="fontHead"></select>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name">农历</span>
+          <div class="sp-step">
+            <button type="button" data-k="lun" data-d="-1">−</button><b id="vLun">12.5</b><button type="button" data-k="lun" data-d="1">+</button>
+          </div>
+          <select id="fLun" data-k="fontLun"></select>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name">日程</span>
+          <div class="sp-step">
+            <button type="button" data-k="ev" data-d="-1">−</button><b id="vEv">13.5</b><button type="button" data-k="ev" data-d="1">+</button>
+          </div>
+          <select id="fEv" data-k="fontEv"></select>
+        </div>
+        <button type="button" class="sp-reset" id="setReset">恢复默认</button>
+      </section>
+      <section class="sp-pane" data-pane="net">
+        <div class="sp-net">
+          <div class="sp-net-row"><span>本机</span><b id="netLocal">…</b></div>
+          <div class="sp-net-row"><span>手机</span><b id="netLan">…</b></div>
+          <div class="sp-qr"><div id="qrBox" class="qr-box"></div></div>
+        </div>
+      </section>
+      <section class="sp-pane" data-pane="logs">
+        <div class="sp-log" id="spLog"></div>
+      </section>
     </div>
-    <div class="sp-row">
-      <span class="sp-name">阳历</span>
-      <div class="sp-step">
-        <button type="button" data-k="num" data-d="-1">−</button><b id="vNum">21</b><button type="button" data-k="num" data-d="1">+</button>
-      </div>
-      <select id="fNum" data-k="fontNum"></select>
-    </div>
-    <div class="sp-row">
-      <span class="sp-name">星期</span>
-      <div class="sp-step">
-        <button type="button" data-k="head" data-d="-1">−</button><b id="vHead">15</b><button type="button" data-k="head" data-d="1">+</button>
-      </div>
-      <select id="fHead" data-k="fontHead"></select>
-    </div>
-    <div class="sp-row">
-      <span class="sp-name">农历</span>
-      <div class="sp-step">
-        <button type="button" data-k="lun" data-d="-1">−</button><b id="vLun">12.5</b><button type="button" data-k="lun" data-d="1">+</button>
-      </div>
-      <select id="fLun" data-k="fontLun"></select>
-    </div>
-    <div class="sp-row">
-      <span class="sp-name">日程</span>
-      <div class="sp-step">
-        <button type="button" data-k="ev" data-d="-1">−</button><b id="vEv">13.5</b><button type="button" data-k="ev" data-d="1">+</button>
-      </div>
-      <select id="fEv" data-k="fontEv"></select>
-    </div>
-    <div class="sp-sec">手机 / 局域网访问</div>
-    <div class="sp-net">
-      <div class="sp-net-row"><span>本机</span><b id="netLocal">…</b></div>
-      <div class="sp-net-row"><span>手机</span><b id="netLan">…</b></div>
-      <div class="sp-qr"><div id="qrBox" class="qr-box"></div></div>
-    </div>
-    <div class="sp-sec">操作记录 <em id="spLogCount" class="sp-sec-n"></em></div>
-    <div class="sp-log" id="spLog"></div>
-    <button type="button" class="sp-reset" id="setReset">恢复默认</button>
   </div>
 </div>
-
-<div class="scrim" id="scrim" hidden></div>
+    <div class="scrim" id="scrim" hidden></div>
 
 <form class="sheet" id="sheet" hidden novalidate>
   <div class="sheet-head">
@@ -196,7 +206,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1125"></script>
+<script type="module" src="./assets/app.js?v=1126"></script>
 </body>
 </html>
 

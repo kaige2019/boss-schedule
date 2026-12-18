@@ -40,6 +40,7 @@ const S = {
   hosted: false,      // 是否在 DooTask 里打开（能拿到应用令牌与登录身份）
   oper: "",           // 当前添加人：DooTask 模式取登录昵称，本地模式取本机保存的名字
   panelTab: "today",  // 右栏页签：all=全部日程，today=今日日程（默认）
+  setPane: "display", // 设置弹窗左栏当前页：display 日历显示 / net 手机与局域网 / logs 操作记录
 };
 
 /* ───────────── 基础工具 ───────────── */
@@ -1406,15 +1407,32 @@ function initStyle() {
 
 function openSetPanel() {
   const panel = $("#setPanel");
-  const btn = $("#fsBtn");
-  if (!panel || !btn) return;
+  if (!panel) return;
   panel.hidden = false;
+  applySetPane(S.setPane);
   loadNet();
   loadLogs().then(renderLogs);
-  const r = btn.getBoundingClientRect();
-  const w = panel.offsetWidth;
-  panel.style.left = `${Math.max(10, Math.min(r.left + r.width - w, window.innerWidth - w - 10))}px`;
-  panel.style.top = `${r.bottom + 8}px`;
+}
+
+function closeSetPanel() {
+  const panel = $("#setPanel");
+  if (panel) panel.hidden = true;
+  const scrim = $("#spScrim");
+  if (scrim) scrim.hidden = true;
+}
+
+/* 设置弹窗左栏：日历显示 / 手机与局域网 / 操作记录 */
+function applySetPane(name) {
+  const pane = ["display", "net", "logs"].includes(name) ? name : "display";
+  S.setPane = pane;
+  $$(".sp-nav-item").forEach((el) => {
+    const on = el.dataset.pane === pane;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  $$(".sp-pane").forEach((el) => el.classList.toggle("on", el.dataset.pane === pane));
+  const box = $(".sp-content");
+  if (box) box.scrollTop = 0;
 }
 
 /* 选中某天：月内就直接换选中环，跨月就把视图挪过去 */
@@ -1525,7 +1543,7 @@ function bind() {
     fsBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       if (setPanel.hidden) openSetPanel();
-      else setPanel.hidden = true;
+      else closeSetPanel();
     });
   }
   if (setPanel) {
@@ -1548,7 +1566,13 @@ function bind() {
       applyStyle(true);
     });
     $("#setClose").addEventListener("click", () => {
-      setPanel.hidden = true;
+      closeSetPanel();
+    });
+    $$(".sp-nav-item").forEach((el) => {
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        applySetPane(el.dataset.pane);
+      });
     });
     $("#setReset").addEventListener("click", () => {
       STYLE = baseStyle();
@@ -1557,7 +1581,7 @@ function bind() {
   }
   document.addEventListener("click", (ev) => {
     const panel = $("#setPanel");
-    if (panel && !panel.hidden && !ev.target.closest("#setPanel") && !ev.target.closest("#fsBtn")) panel.hidden = true;
+    if (panel && !panel.hidden && !ev.target.closest("#setPanel") && !ev.target.closest("#fsBtn")) closeSetPanel();
   });
 
   /* 拖拽：把日程条拖到某一天，时间跟着走，落到那天里按时间自动排好 */
@@ -1700,7 +1724,7 @@ function bind() {
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape") return;
-    if (!$("#setPanel").hidden) return void ($("#setPanel").hidden = true);
+    if (!$("#setPanel").hidden) return void closeSetPanel();
     if (!sheet.hidden) return closeSheet();
     if (!$("#dayPopover").hidden) return closePopover();
   });
