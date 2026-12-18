@@ -92,6 +92,34 @@
   button[type="submit"]:hover { filter: brightness(1.06); }
   button[type="submit"]:active { transform: translateY(1px); }
   button[type="submit"][disabled] { opacity: .6; cursor: default; }
+  .seg {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    margin-bottom: 20px;
+    background: var(--field);
+    border-radius: 11px;
+  }
+  .seg button {
+    flex: 1;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .seg button.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  }
+  .card [hidden] { display: none !important; }
+
   .msg {
     min-height: 20px;
     margin-top: 12px;
@@ -116,22 +144,34 @@
     <img src="./assets/logo.svg" alt="">
     <b>老板日程</b>
   </div>
-  <p class="sub">本地版 · 请登录后使用</p>
+  <p class="sub">本地版 · 登录后即可给老板安排日程</p>
+
+  <div class="seg" id="modeSeg">
+    <button type="button" class="on" data-mode="login">登录</button>
+    <button type="button" data-mode="register">注册账号</button>
+  </div>
 
   <label>
     <span>账号</span>
-    <input id="username" name="username" autocomplete="username" value="admin" required>
+    <input id="username" name="username" autocomplete="username" required placeholder="2–20 位，别带空格">
   </label>
   <label>
     <span>密码</span>
-    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+  </label>
+  <label id="pw2Field" hidden>
+    <span>确认密码</span>
+    <input id="password2" type="password" autocomplete="new-password">
   </label>
 
   <button type="submit" id="submitBtn">登录</button>
   <div class="msg" id="msg" role="alert"></div>
 
-  <div class="foot">
-    首次使用的默认账号 admin / 密码 888888<br>登录后可在「设置 → 账号与密码」修改
+  <div class="foot" id="footLogin">
+    首次使用的默认账号 admin / 密码 888888<br>第一次来请点上面的「注册账号」，注册完就能排日程
+  </div>
+  <div class="foot" id="footRegister" hidden>
+    注册后自动登录，日程是同一份，所有人都能看到<br>改密码、退出登录在「设置 → 账号与密码」里
   </div>
 </form>
 
@@ -140,11 +180,35 @@
   var form = document.getElementById("loginForm");
   var btn = document.getElementById("submitBtn");
   var msg = document.getElementById("msg");
+  var mode = "login";
+  var pw2Field = document.getElementById("pw2Field");
+  var footLogin = document.getElementById("footLogin");
+  var footRegister = document.getElementById("footRegister");
+
+  document.querySelectorAll("#modeSeg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      mode = b.dataset.mode;
+      document.querySelectorAll("#modeSeg button").forEach(function (x) {
+        x.classList.toggle("on", x === b);
+      });
+      var reg = mode === "register";
+      pw2Field.hidden = !reg;
+      footLogin.hidden = reg;
+      footRegister.hidden = !reg;
+      btn.textContent = reg ? "注册并登录" : "登录";
+      document.getElementById("password").setAttribute("autocomplete", reg ? "new-password" : "current-password");
+      msg.textContent = "";
+      document.getElementById("username").focus();
+    });
+  });
+  if (/register/.test(location.search + location.hash)) {
+    document.querySelector('#modeSeg button[data-mode="register"]').click();
+  }
 
   function fail(text) {
     msg.textContent = text || "";
     btn.disabled = false;
-    btn.textContent = "登录";
+    btn.textContent = mode === "register" ? "注册并登录" : "登录";
   }
 
   form.addEventListener("submit", function (ev) {
@@ -153,11 +217,18 @@
     var password = document.getElementById("password").value;
     if (!username || !password) return fail("请填写账号和密码");
 
+    var reg = mode === "register";
+    if (reg) {
+      if (username.length < 2 || username.length > 20) return fail("账号 2–20 位");
+      if (password.length < 6) return fail("密码至少 6 位");
+      if (password !== document.getElementById("password2").value) return fail("两次输入的密码不一样");
+    }
+
     btn.disabled = true;
-    btn.textContent = "登录中…";
+    btn.textContent = reg ? "注册中…" : "登录中…";
     msg.textContent = "";
 
-    fetch("/api/login", {
+    fetch(reg ? "/api/register" : "/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
@@ -170,7 +241,7 @@
             location.replace(next && next.charAt(0) === "/" ? next : "/");
             return;
           }
-          throw new Error(body.message || "登录失败");
+          throw new Error(body.message || (reg ? "注册失败" : "登录失败"));
         });
       })
       .catch(function (err) {

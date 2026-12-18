@@ -454,7 +454,15 @@ const LOG_ACTION = {
   move: "移动",
   update: "修改",
   delete: "删除",
+  login: "登录",
+  logout: "退出",
+  register: "注册",
+  password: "改密码",
+  login_fail: "登录失败",
 };
+
+// 登录类日志只显示人、时间、设备，不带日程日期
+const LOG_AUTH_ACTIONS = new Set(["login", "logout", "register", "password", "login_fail"]);
 
 async function loadLogs() {
   try {
@@ -462,6 +470,35 @@ async function loadLogs() {
   } catch (_) {
     S.logs = [];
   }
+}
+
+async function loadUsers() {
+  try {
+    S.users = await api("/api/users");
+  } catch (_) {
+    S.users = [];
+  }
+}
+
+function renderUsers() {
+  const box = $("#spUsers");
+  if (!box) return;
+  const list = S.users || [];
+  if (!list.length) {
+    box.innerHTML = `<p class="empty tiny">只有你一个</p>`;
+    return;
+  }
+  box.innerHTML = list
+    .map((u) => {
+      const d = u.created_at ? new Date(u.created_at) : null;
+      const joined = d && !isNaN(d) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : "";
+      const n = u.schedule_count || 0;
+      return `<div class="sp-user${u.is_me ? " me" : ""}">
+        <span class="sp-user-n">${esc(u.username)}${u.is_me ? "（我）" : ""}</span>
+        <span class="sp-user-m">${n ? `排过 ${n} 条` : "还没排过"}${joined ? ` · ${joined} 加入` : ""}</span>
+      </div>`;
+    })
+    .join("");
 }
 
 function renderLogs() {
@@ -479,8 +516,15 @@ function renderLogs() {
       const d = new Date(r.created_at);
       const when = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm(d)}`;
       const who = r.actor || "未署名";
+      const label = esc(LOG_ACTION[r.action] || r.action);
+      if (LOG_AUTH_ACTIONS.has(r.action)) {
+        return `<div class="lg lg-auth ${esc(r.action)}">
+        <span class="lg-a">${label}</span>
+        <span class="lg-m">${esc(who)} · ${when}${r.detail ? ` · ${esc(r.detail)}` : ""}</span>
+      </div>`;
+      }
       return `<div class="lg ${esc(r.action)}">
-        <span class="lg-a">${esc(LOG_ACTION[r.action] || r.action)}</span>
+        <span class="lg-a">${label}</span>
         <span class="lg-n">${esc(r.title || "")}</span>
         <span class="lg-m">${esc(who)} · ${when}${r.detail ? ` · ${esc(r.detail)}` : ""}</span>
       </div>`;
@@ -1417,6 +1461,7 @@ function openSetPanel() {
   applySetPane(S.setPane);
   loadNet();
   loadLogs().then(renderLogs);
+  loadUsers().then(renderUsers);
   const acct = $("#acctName");
   if (acct) acct.textContent = (S.me && (S.me.name || S.me.username)) || "—";
 }

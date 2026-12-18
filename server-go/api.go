@@ -82,9 +82,11 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /api/health", a.handleHealth)
 	mux.HandleFunc("GET /healthz", a.handleHealth)
 	mux.HandleFunc("POST /api/login", a.handleLogin)
+	mux.HandleFunc("POST /api/register", a.handleRegister)
 
 	// 需要登录
 	mux.HandleFunc("GET /api/me", a.withAuth(a.handleMe))
+	mux.HandleFunc("GET /api/users", a.withAuth(a.handleUsers))
 	mux.HandleFunc("POST /api/logout", a.withAuth(a.handleLogout))
 	mux.HandleFunc("POST /api/password", a.withAuth(a.handlePassword))
 
@@ -143,6 +145,39 @@ func (a *App) handleMe(w http.ResponseWriter, r *http.Request) {
 		"boss_count": n,
 		"version":    a.Version,
 	})
+}
+
+/* ---------------- 使用者 ---------------- */
+
+// handleUsers 列出所有能登录的账号（密码不返回）
+func (a *App) handleUsers(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.DB.Query(`
+	  SELECT u.id, u.username, u.created_at,
+	         (SELECT count(*) FROM schedules s WHERE s.created_by = u.username) AS n
+	  FROM users u ORDER BY u.id`)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "server_error", err.Error())
+		return
+	}
+	defer rows.Close()
+	me := userFrom(r)
+	out := []map[string]any{}
+	for rows.Next() {
+		var (
+			id      int64
+			name    string
+			created string
+			n       int
+		)
+		if rows.Scan(&id, &name, &created, &n) != nil {
+			continue
+		}
+		out = append(out, map[string]any{
+			"id": id, "username": name, "created_at": created,
+			"schedule_count": n, "is_me": id == me.ID,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 /* ---------------- bosses ---------------- */
@@ -439,10 +474,8 @@ func (a *App) handleScheduleCreate(w http.ResponseWriter, r *http.Request) {
 			p.BossID = &id
 		}
 	}
+	// 添加人一律取登录账号，避免冒名
 	actor := userFrom(r).Username
-	if v, ok := body["created_by"].(string); ok && strings.TrimSpace(v) != "" {
-		actor = clampText(v, 40)
-	}
 	dup := a.findDuplicates(p, 0)
 	now := nowIso()
 
