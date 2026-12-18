@@ -1826,3 +1826,75 @@ input, select, textarea { font: inherit; color: inherit; }
 .arp-pane .arp-today::before { display: none; }
 
 .arp-log { flex: 0 1 auto; max-height: 30%; }
+/* ───────────── 1.12.5 ─────────────
+   今日日程：条目放大、标题换行；操作记录搬进设置弹窗 */
+
+#paneToday .arp-today { padding: 2px 12px 10px; }
+
+#paneToday .prow {
+  display: grid;
+  grid-template-columns: 46px 7px minmax(0, 1fr);
+  grid-template-areas:
+    "t d n"
+    ". . m";
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 3px;
+  padding: 10px 12px 11px;
+  margin-bottom: 6px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+#paneToday .prow:hover { background: var(--hover); }
+#paneToday .prow .pt {
+  grid-area: t;
+  width: auto;
+  font-size: calc(var(--fs-ev) * 1.02);
+  font-weight: 600;
+  color: var(--text);
+}
+#paneToday .prow .pd { grid-area: d; width: 7px; height: 7px; align-self: start; margin-top: 7px; }
+#paneToday .prow .pn {
+  grid-area: n;
+  font-size: calc(var(--fs-ev) * 1.1);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+}
+#paneToday .prow .pm {
+  grid-area: m;
+  max-width: none;
+  font-size: calc(var(--fs-ev) * .86);
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+}
+
+/* 设置弹窗：内容超高时自己滚，不撑出屏幕 */
+.setpanel { max-height: calc(100vh - 96px); display: flex; flex-direction: column; }
+.setpanel .sp-head { flex: none; }
+.setpanel .sp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+.sp-sec-n { font-style: normal; font-weight: 400; margin-left: 3px; }
+.sp-log {
+  margin: 2px 6px 8px;
+  max-height: 236px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sp-log .lg {
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "a n" "m m";
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.sp-log .lg-a { grid-area: a; grid-row: auto; align-self: center; font-size: 11px; }
+.sp-log .lg-n { grid-area: n; white-space: normal; overflow: visible; text-overflow: clip; }
+.sp-log .lg-m { grid-area: m; white-space: normal; overflow: visible; text-overflow: clip; }

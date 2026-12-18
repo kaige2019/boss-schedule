@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1124">
+<link rel="stylesheet" href="./assets/app.css?v=1125">
 </head>
 <body>
 
@@ -49,14 +49,12 @@
   <aside class="arp" id="panel" aria-label="万年历与全部日程">
     <div class="alm" id="almanac"></div>
     <div class="arp-tabs" role="tablist">
-      <button type="button" class="arp-tab on" id="tabAll" data-tab="all" role="tab">全部日程<em id="arpCount"></em></button>
-      <button type="button" class="arp-tab" id="tabToday" data-tab="today" role="tab">今日日程<em id="todayCount"></em></button>
+      <button type="button" class="arp-tab" id="tabAll" data-tab="all" role="tab">全部日程<em id="arpCount"></em></button>
+      <button type="button" class="arp-tab on" id="tabToday" data-tab="today" role="tab">今日日程<em id="todayCount"></em></button>
       <button type="button" class="arp-add" id="arpAdd" title="添加今天日程">＋</button>
     </div>
-    <div class="arp-pane" id="paneAll"><div class="arp-list" id="arpList"></div></div>
-    <div class="arp-pane" id="paneToday" hidden><div class="arp-today" id="todayList"></div></div>
-    <div class="arp-head log-head"><span>操作记录</span><em id="logCount"></em></div>
-    <div class="arp-log" id="logList"></div>
+    <div class="arp-pane" id="paneAll" hidden><div class="arp-list" id="arpList"></div></div>
+    <div class="arp-pane" id="paneToday"><div class="arp-today" id="todayList"></div></div>
   </aside>
 </div>
 
@@ -108,6 +106,8 @@
       <div class="sp-net-row"><span>手机</span><b id="netLan">…</b></div>
       <div class="sp-qr"><div id="qrBox" class="qr-box"></div></div>
     </div>
+    <div class="sp-sec">操作记录 <em id="spLogCount" class="sp-sec-n"></em></div>
+    <div class="sp-log" id="spLog"></div>
     <button type="button" class="sp-reset" id="setReset">恢复默认</button>
   </div>
 </div>
@@ -196,6 +196,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1124"></script>
+<script type="module" src="./assets/app.js?v=1125"></script>
 </body>
 </html>
+

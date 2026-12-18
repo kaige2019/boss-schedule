@@ -39,7 +39,7 @@ const S = {
   logs: [],
   hosted: false,      // 是否在 DooTask 里打开（能拿到应用令牌与登录身份）
   oper: "",           // 当前添加人：DooTask 模式取登录昵称，本地模式取本机保存的名字
-  panelTab: "all",    // 右栏页签：all=全部日程，today=今日日程
+  panelTab: "today",  // 右栏页签：all=全部日程，today=今日日程（默认）
 };
 
 /* ───────────── 基础工具 ───────────── */
@@ -459,10 +459,10 @@ async function loadLogs() {
 }
 
 function renderLogs() {
-  const box = $("#logList");
+  const box = $("#spLog");
   if (!box) return;
   const list = S.logs || [];
-  const cnt = $("#logCount");
+  const cnt = $("#spLogCount");
   if (cnt) cnt.textContent = list.length ? `${list.length} 条` : "";
   if (!list.length) {
     box.innerHTML = `<p class="empty tiny">还没有操作记录</p>`;
@@ -1410,6 +1410,7 @@ function openSetPanel() {
   if (!panel || !btn) return;
   panel.hidden = false;
   loadNet();
+  loadLogs().then(renderLogs);
   const r = btn.getBoundingClientRect();
   const w = panel.offsetWidth;
   panel.style.left = `${Math.max(10, Math.min(r.left + r.width - w, window.innerWidth - w - 10))}px`;
@@ -1828,3 +1829,4 @@ async function boot() {
 }
 
 boot();
+
