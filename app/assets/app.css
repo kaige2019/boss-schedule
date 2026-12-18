@@ -1757,3 +1757,34 @@ input, select, textarea { font: inherit; color: inherit; }
   color: var(--red);
   font-variant-numeric: tabular-nums;
 }
+
+/* ═════════════ 1.12.1：右栏顺序改为「全部日程 → 今日日程」 ═════════════ */
+
+/* 全部日程是主滚动区，今日日程固定在它下面，最多占三成高度，超出自己滚 */
+.arp-list {
+  flex: 0 1 auto;
+  max-height: 46%;
+  min-height: 96px;
+}
+.arp-today {
+  flex: 0 0 auto;
+  max-height: 32%;
+  overflow-y: auto;
+  padding-bottom: 10px;
+}
+.arp-today .al-add {
+  margin-top: 2px;
+}
+/* 两块之间的分隔：上面是全景，下面是当天焦点 */
+.arp-today::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 8px 8px;
+  background: var(--line2);
+}
+/* 操作记录吃掉剩余高度，避免全部日程与今日日程之间出现大块空白 */
+.arp-log {
+  flex: 1 1 auto;
+  min-height: 0;
+}
