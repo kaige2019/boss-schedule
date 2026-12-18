@@ -2015,3 +2015,9 @@ input, select, textarea { font: inherit; color: inherit; }
   }
   .sp-content { padding: 10px 12px 14px; }
 }
+
+/* 左栏选中态收紧：只有当前项有底色，未选中的一律透明 */
+.sp-nav-item:not(.on) { background: transparent !important; color: var(--text2); font-weight: 400; }
+.sp-nav-item:not(.on):hover { background: var(--hover) !important; color: var(--text); }
+.sp-nav-item.on svg { color: var(--red); }
+.sp-nav-item:focus { outline: none; }
