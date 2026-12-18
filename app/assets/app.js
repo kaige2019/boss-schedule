@@ -36,6 +36,7 @@ const S = {
   formPri: "normal",
   formBoss: null,
   loading: false,
+  logs: [],
   hosted: false,      // 是否在 DooTask 里打开（能拿到应用令牌与登录身份）
   oper: "",           // 当前添加人：DooTask 模式取登录昵称，本地模式取本机保存的名字
 };
@@ -52,6 +53,17 @@ const startOfWeek = (d) => addDays(d, -((d.getDay() + 6) % 7));
 const sameDay = (a, b) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+
+/* 已经过去（结束时间早于现在，或没有结束时间但开始时间已过），已完成/已取消不算“过期待办” */
+function pastOf(e) {
+  if (!e || e.status === "done" || e.status === "canceled") return false;
+  const start = new Date(e.start_at).getTime();
+  const end = e.end_at ? new Date(e.end_at).getTime() : start + 30 * 60000;
+  const ref = Number.isFinite(end) ? end : start;
+  return ref < Date.now();
+}
+const pastCls = (e) => (pastOf(e) ? " past" : "");
+const dragAttrs = (e) => ` draggable="true" data-drag="${e.id}"`;
 
 function esc(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, (c) =>
@@ -346,7 +358,7 @@ function renderPanel() {
   if (todayBox) {
     const todayKey = ymd(new Date());
     const todayList = visibleEvents()
-      .filter((e) => ymd(new Date(e.start_at)) === todayKey)
+      .filter((e) => ymd(new Date(e.start_at)) === todayKey && !pastOf(e))
       .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
     const cnt = $("#todayCount");
     if (cnt) cnt.textContent = todayList.length ? `${todayList.length} 项` : "";
@@ -356,7 +368,7 @@ function renderPanel() {
             const c = (CATS[e.category] || CATS.other).c;
             const time = e.all_day ? "全天" : hm(new Date(e.start_at));
             const meta = [e.place, e.created_by ? `${e.created_by} 添加` : ""].filter(Boolean).join(" · ");
-            return `<button type="button" class="prow ${esc(e.status)}" data-open="${e.id}" style="--c:${esc(c)}">
+            return `<button type="button" class="prow ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
               <span class="pt">${time}</span>
               <i class="pd"></i>
               <span class="pn">${esc(e.title)}</span>
@@ -372,6 +384,7 @@ function renderPanel() {
     .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
 
   $("#arpCount").textContent = list.length ? `${list.length} 项` : "";
+  renderLogs();
 
   const byDay = eventsByDay(list);
   const keys = [...byDay.keys()].sort();
@@ -381,7 +394,6 @@ function renderPanel() {
     box.innerHTML = `<p class="empty" style="padding:28px 0">这段时间没有安排</p>`;
     return;
   }
-
   box.innerHTML = keys
     .map((key) => {
       const d = parseDate(key);
@@ -393,7 +405,7 @@ function renderPanel() {
           const c = (CATS[e.category] || CATS.other).c;
           const time = e.all_day ? "全天" : hm(new Date(e.start_at));
           const meta = [e.place, e.created_by ? `${e.created_by} 添加` : ""].filter(Boolean).join(" · ");
-          return `<button type="button" class="prow ${esc(e.status)}" data-open="${e.id}" style="--c:${esc(c)}">
+          return `<button type="button" class="prow ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
             <span class="pt">${time}</span>
             <i class="pd"></i>
             <span class="pn">${esc(e.title)}</span>
@@ -410,6 +422,49 @@ function renderPanel() {
       </div>`;
     })
     .join("");
+
+  renderLogs();
+}
+
+/* ───────────── 操作记录 ───────────── */
+
+const LOG_ACTION = {
+  add: "添加",
+  move: "移动",
+  update: "修改",
+  delete: "删除",
+};
+
+async function loadLogs() {
+  try {
+    S.logs = await api("/api/logs?limit=60");
+  } catch (_) {
+    S.logs = [];
+  }
+}
+
+function renderLogs() {
+  const box = $("#logList");
+  if (!box) return;
+  const list = S.logs || [];
+  const cnt = $("#logCount");
+  if (cnt) cnt.textContent = list.length ? `${list.length} 条` : "";
+  if (!list.length) {
+    box.innerHTML = `<p class="empty tiny">还没有操作记录</p>`;
+    return;
+  }
+  box.innerHTML = list
+    .map((r) => {
+      const d = new Date(r.created_at);
+      const when = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm(d)}`;
+      const who = r.actor || "未署名";
+      return `<div class="lg ${esc(r.action)}">
+        <span class="lg-a">${esc(LOG_ACTION[r.action] || r.action)}</span>
+        <span class="lg-n">${esc(r.title || "")}</span>
+        <span class="lg-m">${esc(who)} · ${when}${r.detail ? ` · ${esc(r.detail)}` : ""}</span>
+      </div>`;
+    })
+    .join("");
 }
 
 /* ───────────── 月视图 ───────────── */
@@ -420,7 +475,7 @@ function pillHtml(e) {
   const tip = [e.all_day ? "全天" : hm(new Date(e.start_at)), e.title, e.created_by ? `${e.created_by} 添加` : ""]
     .filter(Boolean)
     .join(" · ");
-  return `<button type="button" class="ev ${esc(e.status)}" data-open="${e.id}" title="${esc(tip)}"
+  return `<button type="button" class="ev ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} title="${esc(tip)}"
     style="--c:${esc(c)};--tint:${rgba(c, 0.16)};--tint2:${rgba(c, 0.26)}">
     <i class="dot"></i>${time}<span class="n">${esc(e.title)}</span></button>`;
 }
@@ -451,6 +506,7 @@ function renderMonth() {
       isWeekend(d) ? "weekend" : "",
       sameDay(d, today) ? "today" : "",
       sameDay(d, S.selected) ? "sel" : "",
+      startOfDay(d) < startOfDay(today) ? "pastday" : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -482,7 +538,7 @@ function agendaHtml(byDay) {
     ? list
         .map((e) => {
           const c = (CATS[e.category] || CATS.other).c;
-          return `<button type="button" class="ag-row ${esc(e.status)}" data-open="${e.id}" style="--c:${esc(c)}">
+          return `<button type="button" class="ag-row ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
             <span class="ag-t">${e.all_day ? "全天" : hm(new Date(e.start_at))}</span>
             <i class="ag-d"></i>
             <span class="ag-n">${esc(e.title)}</span>
@@ -718,7 +774,7 @@ function renderList() {
           const meta = [e.created_by ? `${e.created_by} 添加` : "", e.place]
             .filter(Boolean)
             .join(" · ");
-          return `<button type="button" class="lrow ${esc(e.status)}" data-open="${e.id}" style="--c:${esc(c)}">
+          return `<button type="button" class="lrow ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
             <span class="lt">${time}</span>
             <i class="ld"></i>
             <span class="ln">${esc(e.title)}</span>
@@ -734,6 +790,141 @@ function renderList() {
     .join("");
 
   return `<div class="list">${html}</div>`;
+}
+
+/* ───────────── 拖拽改日期 ───────────── */
+
+/* 操作人：移动、删除也要能用它写进操作记录；不知道是谁时问一次并记住 */
+function ensureActor() {
+  let who = operName();
+  if (who) return who;
+  try {
+    const v = (window.prompt("谁在操作？（会记进操作日志，之后不再问）") || "").trim();
+    if (v) {
+      S.oper = v;
+      try { localStorage.setItem("bs_oper", v); } catch (_) { /* 隐私模式忽略 */ }
+      renderOperator();
+      who = v;
+    }
+  } catch (_) { /* 弹窗被拦时忽略 */ }
+  return who;
+}
+
+async function moveToDay(id, key) {
+  const item = S.events.find((x) => x.id === Number(id));
+  if (!item) return;
+  const oldStart = new Date(item.start_at);
+  const target = parseDate(key);
+  if (sameDay(oldStart, target)) return;
+
+  const ns = new Date(target.getFullYear(), target.getMonth(), target.getDate(), oldStart.getHours(), oldStart.getMinutes());
+  const body = { start_at: ns.toISOString(), actor: ensureActor() };
+  if (item.end_at) {
+    const dur = new Date(item.end_at).getTime() - oldStart.getTime();
+    body.end_at = new Date(ns.getTime() + Math.max(0, dur)).toISOString();
+  }
+
+  try {
+    const saved = await api(`/api/schedules/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    toast(`已挪到 ${target.getMonth() + 1}月${target.getDate()}日 ${hm(ns)}`);
+    if (saved && Array.isArray(saved.duplicates) && saved.duplicates.length) {
+      toast(`提醒：这一天已经有同名日程「${saved.title}」`);
+    }
+    await refresh();
+    await loadLogs();
+    renderLogs();
+  } catch (err) {
+    toast(err.message || "移动失败");
+  }
+}
+
+/* ───────────── 过期日程提醒（10 秒自动关） ───────────── */
+
+function showPastPopup(list) {
+  if (!list.length) return;
+  const scrim = document.createElement("div");
+  scrim.className = "pp-scrim";
+  const rows = list
+    .slice(0, 8)
+    .map((e) => {
+      const d = new Date(e.start_at);
+      const c = (CATS[e.category] || CATS.other).c;
+      return `<div class="pp-row" style="--c:${esc(c)}">
+        <i></i>
+        <b>${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm(d)}</b>
+        <span>${esc(e.title)}</span>
+        <em>${esc(e.created_by || "")}</em>
+      </div>`;
+    })
+    .join("");
+  scrim.innerHTML = `<div class="pp-box" role="dialog" aria-label="过期日程提醒">
+    <div class="pp-head"><b>${list.length} 条日程已过期</b><button type="button" class="pp-x" id="ppOk">关闭</button></div>
+    <div class="pp-list">${rows}${list.length > 8 ? `<div class="pp-more">还有 ${list.length - 8} 条…</div>` : ""}</div>
+    <div class="pp-foot"><span id="ppLeft">10</span> 秒后自动关闭</div>
+  </div>`;
+  document.body.appendChild(scrim);
+
+  let left = 10;
+  const leftEl = scrim.querySelector("#ppLeft");
+  const timer = setInterval(() => {
+    left -= 1;
+    if (leftEl) leftEl.textContent = String(Math.max(0, left));
+    if (left <= 0) stop();
+  }, 1000);
+  function stop() {
+    clearInterval(timer);
+    scrim.remove();
+  }
+  scrim.querySelector("#ppOk").addEventListener("click", stop);
+  scrim.addEventListener("click", (ev) => {
+    if (ev.target === scrim) stop();
+  });
+}
+
+async function checkPastEvents() {
+  try {
+    const now = new Date();
+    const from = new Date(now.getTime() - 45 * DAY_MS);
+    const list = await api(
+      `/api/schedules?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(now.toISOString())}&limit=500`
+    );
+    const past = list.filter(pastOf).sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+    if (past.length) showPastPopup(past);
+  } catch (_) { /* 提醒失败不影响主流程 */ }
+}
+
+/* ───────────── 手机访问地址与二维码 ───────────── */
+
+function drawQr(url) {
+  const box = $("#qrBox");
+  if (!box) return;
+  if (!url) {
+    box.innerHTML = `<span class="qr-empty">没有可用的局域网地址</span>`;
+    return;
+  }
+  try {
+    const qr = window.qrcode(0, "M");
+    qr.addData(url);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+  } catch (err) {
+    box.innerHTML = `<span class="qr-empty">二维码生成失败</span>`;
+  }
+}
+
+async function loadNet() {
+  try {
+    const net = await api("/api/net");
+    const lan = (net.lan && net.lan[0] && net.lan[0].url) || "";
+    const a = $("#netLocal");
+    const b = $("#netLan");
+    if (a) a.textContent = net.local || "";
+    if (b) b.textContent = lan || "未接入局域网";
+    drawQr(lan || net.local);
+  } catch (_) {
+    const b = $("#netLan");
+    if (b) b.textContent = "读取失败";
+  }
 }
 
 /* ───────────── 渲染主流程 ───────────── */
@@ -989,7 +1180,8 @@ function collect() {
     place: el.place.value.trim(),
     attendees: el.attendees.value.trim(),
     note: el.note.value.trim(),
-    created_by: (el.oper && el.oper.value.trim()) || "",
+    created_by: (el.oper && el.oper.value.trim()) || operName() || "",
+    actor: (el.oper && el.oper.value.trim()) || operName() || "",
   };
 }
 
@@ -1018,15 +1210,23 @@ async function save(ev) {
   const btn = $('button[type="submit"]', sheet);
   btn.disabled = true;
   try {
+    let saved = null;
     if (S.editing) {
-      await api(`/api/schedules/${S.editing.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      saved = await api(`/api/schedules/${S.editing.id}`, { method: "PATCH", body: JSON.stringify(payload) });
       toast("已保存");
     } else {
-      await api("/api/schedules", { method: "POST", body: JSON.stringify(payload) });
+      saved = await api("/api/schedules", { method: "POST", body: JSON.stringify(payload) });
       toast("已添加");
+    }
+    // 重复日程提醒：同一天、同名
+    if (saved && Array.isArray(saved.duplicates) && saved.duplicates.length) {
+      const t = hm(new Date(saved.duplicates[0].start_at));
+      toast(`提醒：这一天已经有同名日程「${saved.title}」（${t}）`);
     }
     closeSheet();
     await refresh();
+    await loadLogs();
+    renderLogs();
   } catch (err) {
     toast(err.message || "保存失败");
   } finally {
@@ -1038,10 +1238,16 @@ async function removeEvent() {
   if (!S.editing) return;
   if (!window.confirm("删除这条日程？")) return;
   try {
-    await api(`/api/schedules/${S.editing.id}`, { method: "DELETE" });
+    const who = ensureActor();
+    await api(`/api/schedules/${S.editing.id}`, {
+      method: "DELETE",
+      body: JSON.stringify({ actor: who }),
+    });
     toast("已删除");
     closeSheet();
     await refresh();
+    await loadLogs();
+    renderLogs();
   } catch (err) {
     toast(err.message || "删除失败");
   }
@@ -1175,6 +1381,7 @@ function openSetPanel() {
   const btn = $("#fsBtn");
   if (!panel || !btn) return;
   panel.hidden = false;
+  loadNet();
   const r = btn.getBoundingClientRect();
   const w = panel.offsetWidth;
   panel.style.left = `${Math.max(10, Math.min(r.left + r.width - w, window.innerWidth - w - 10))}px`;
@@ -1318,6 +1525,43 @@ function bind() {
   document.addEventListener("click", (ev) => {
     const panel = $("#setPanel");
     if (panel && !panel.hidden && !ev.target.closest("#setPanel") && !ev.target.closest("#fsBtn")) panel.hidden = true;
+  });
+
+  /* 拖拽：把日程条拖到某一天，时间跟着走，落到那天里按时间自动排好 */
+  let dragId = 0;
+  document.addEventListener("dragstart", (ev) => {
+    const it = ev.target.closest("[data-drag]");
+    if (!it) return;
+    dragId = Number(it.dataset.drag);
+    it.classList.add("dragging");
+    try {
+      ev.dataTransfer.setData("text/plain", String(dragId));
+      ev.dataTransfer.effectAllowed = "move";
+    } catch (_) { /* 老浏览器忽略 */ }
+  });
+  document.addEventListener("dragend", () => {
+    dragId = 0;
+    $$(".dragging").forEach((x) => x.classList.remove("dragging"));
+    $$(".day.dragover").forEach((x) => x.classList.remove("dragover"));
+  });
+  document.addEventListener("dragover", (ev) => {
+    if (!dragId) return;
+    const cell = ev.target.closest(".day[data-date]");
+    if (!cell) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = "move";
+    $$(".day.dragover").forEach((x) => { if (x !== cell) x.classList.remove("dragover"); });
+    cell.classList.add("dragover");
+  });
+  document.addEventListener("drop", (ev) => {
+    if (!dragId) return;
+    const cell = ev.target.closest(".day[data-date]");
+    if (!cell) return;
+    ev.preventDefault();
+    const id = dragId;
+    dragId = 0;
+    $$(".day.dragover").forEach((x) => x.classList.remove("dragover"));
+    moveToDay(id, cell.dataset.date);
   });
 
   const board = $("#board");
@@ -1540,6 +1784,9 @@ async function boot() {
     renderOperator();
     await loadEvents();
     render();
+    await loadLogs();
+    renderLogs();
+    checkPastEvents();
   } catch (err) {
     $("#board").innerHTML = `<p class="empty">${esc(
       err.status === 401 ? "没有访问权限，请从 DooTask 打开这个应用" : err.message || "加载失败"

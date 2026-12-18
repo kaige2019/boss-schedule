@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1100">
+<link rel="stylesheet" href="./assets/app.css?v=1120">
 </head>
 <body>
 
@@ -52,6 +52,8 @@
     <div class="arp-today" id="todayList"></div>
     <div class="arp-head"><span>全部日程</span><em id="arpCount"></em><button type="button" class="arp-add" id="arpAdd" title="添加今天日程">＋</button></div>
     <div class="arp-list" id="arpList"></div>
+    <div class="arp-head log-head"><span>操作记录</span><em id="logCount"></em></div>
+    <div class="arp-log" id="logList"></div>
   </aside>
 </div>
 
@@ -96,6 +98,12 @@
         <button type="button" data-k="ev" data-d="-1">−</button><b id="vEv">13.5</b><button type="button" data-k="ev" data-d="1">+</button>
       </div>
       <select id="fEv" data-k="fontEv"></select>
+    </div>
+    <div class="sp-sec">手机 / 局域网访问</div>
+    <div class="sp-net">
+      <div class="sp-net-row"><span>本机</span><b id="netLocal">…</b></div>
+      <div class="sp-net-row"><span>手机</span><b id="netLan">…</b></div>
+      <div class="sp-qr"><div id="qrBox" class="qr-box"></div></div>
     </div>
     <button type="button" class="sp-reset" id="setReset">恢复默认</button>
   </div>
@@ -183,6 +191,8 @@
 
 <div class="toast-wrap" id="toasts"></div>
 
-<script type="module" src="./assets/app.js?v=1100"></script>
+<script src="./assets/qrcode.js"></script>
+<script src="./assets/qrcode_UTF8.js"></script>
+<script type="module" src="./assets/app.js?v=1120"></script>
 </body>
 </html>
