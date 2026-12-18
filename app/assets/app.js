@@ -270,6 +270,11 @@ async function api(path, options = {}) {
 
   let res = await send(false);
   if (res.status === 401 && S.hosted) res = await send(true); // 令牌过期重取一次
+  if (res.status === 401 && !S.hosted) {
+    // 本地版：没登录 / 会话过期，回登录页
+    location.replace("/login.html?next=" + encodeURIComponent(location.pathname + location.search));
+    throw new Error("请先登录");
+  }
 
   const text = await res.text();
   let data = null;
@@ -1412,6 +1417,8 @@ function openSetPanel() {
   applySetPane(S.setPane);
   loadNet();
   loadLogs().then(renderLogs);
+  const acct = $("#acctName");
+  if (acct) acct.textContent = (S.me && (S.me.name || S.me.username)) || "—";
 }
 
 function closeSetPanel() {
@@ -1423,7 +1430,7 @@ function closeSetPanel() {
 
 /* 设置弹窗左栏：日历显示 / 手机与局域网 / 操作记录 */
 function applySetPane(name) {
-  const pane = ["display", "net", "logs"].includes(name) ? name : "display";
+  const pane = ["display", "net", "logs", "account"].includes(name) ? name : "display";
   S.setPane = pane;
   $$(".sp-nav-item").forEach((el) => {
     const on = el.dataset.pane === pane;
@@ -1578,6 +1585,51 @@ function bind() {
       STYLE = baseStyle();
       applyStyle(true);
     });
+
+    /* 账号与密码 */
+    const pwMsg = $("#pwMsg");
+    const say = (text, ok) => {
+      if (!pwMsg) return;
+      pwMsg.textContent = text || "";
+      pwMsg.classList.toggle("ok", Boolean(ok));
+    };
+    const pwSave = $("#pwSave");
+    if (pwSave) {
+      pwSave.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        const oldPwd = ($("#pwOld") || {}).value || "";
+        const p1 = ($("#pwNew") || {}).value || "";
+        const p2 = ($("#pwNew2") || {}).value || "";
+        if (!oldPwd || !p1) return say("请填写当前密码和新密码");
+        if (p1.length < 6) return say("新密码至少 6 位");
+        if (p1 !== p2) return say("两次输入的新密码不一致");
+        pwSave.disabled = true;
+        try {
+          await api("/api/password", { method: "POST", body: JSON.stringify({ old: oldPwd, new: p1 }) });
+          say("密码已更新，下次登录用新密码", true);
+          ["#pwOld", "#pwNew", "#pwNew2"].forEach((sel) => {
+            const el = $(sel);
+            if (el) el.value = "";
+          });
+        } catch (err) {
+          say(err.message || "保存失败");
+        } finally {
+          pwSave.disabled = false;
+        }
+      });
+    }
+    const logoutBtn = $("#logoutBtn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        try {
+          await api("/api/logout", { method: "POST" });
+        } catch (_) {
+          /* 忽略，直接跳登录页 */
+        }
+        location.replace("/login.html");
+      });
+    }
   }
   document.addEventListener("click", (ev) => {
     const panel = $("#setPanel");

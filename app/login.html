@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>登录 · 老板日程</title>
+<link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1c1c1e;
+    --text2: #6b6b70;
+    --text3: #9a9aa0;
+    --line: rgba(60, 60, 67, .14);
+    --field: rgba(118, 118, 128, .12);
+    --red: #c8282f;
+    --hover: rgba(120, 120, 128, .10);
+    --shadow: 0 18px 40px rgba(0, 0, 0, .10), 0 2px 8px rgba(0, 0, 0, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --card: #242426;
+      --text: #f2f2f4;
+      --text2: #a3a3a8;
+      --text3: #7c7c82;
+      --line: rgba(255, 255, 255, .12);
+      --field: rgba(255, 255, 255, .08);
+      --red: #e0444b;
+      --hover: rgba(255, 255, 255, .08);
+      --shadow: 0 18px 40px rgba(0, 0, 0, .45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    width: min(380px, 100%);
+    padding: 30px 28px 26px;
+    background: var(--card);
+    border: .5px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .brand img { width: 30px; height: 30px; }
+  .brand b { font-size: 17px; letter-spacing: .2px; }
+  .sub { margin: 0 0 22px; color: var(--text2); font-size: 12.5px; }
+  label { display: block; margin-bottom: 14px; }
+  label span { display: block; margin-bottom: 6px; font-size: 12.5px; color: var(--text2); }
+  input {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border: .5px solid var(--line);
+    border-radius: 11px;
+    background: var(--field);
+    color: var(--text);
+    font: inherit;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--red);
+    background: var(--card);
+  }
+  button[type="submit"] {
+    width: 100%;
+    height: 44px;
+    margin-top: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--red);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s ease, transform .06s ease;
+  }
+  button[type="submit"]:hover { filter: brightness(1.06); }
+  button[type="submit"]:active { transform: translateY(1px); }
+  button[type="submit"][disabled] { opacity: .6; cursor: default; }
+  .msg {
+    min-height: 20px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--red);
+    text-align: center;
+  }
+  .foot {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: .5px solid var(--line);
+    color: var(--text3);
+    font-size: 11.5px;
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<form class="card" id="loginForm" novalidate>
+  <div class="brand">
+    <img src="./assets/logo.svg" alt="">
+    <b>老板日程</b>
+  </div>
+  <p class="sub">本地版 · 请登录后使用</p>
+
+  <label>
+    <span>账号</span>
+    <input id="username" name="username" autocomplete="username" value="admin" required>
+  </label>
+  <label>
+    <span>密码</span>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+  </label>
+
+  <button type="submit" id="submitBtn">登录</button>
+  <div class="msg" id="msg" role="alert"></div>
+
+  <div class="foot">
+    首次使用的默认账号 admin / 密码 888888<br>登录后可在「设置 → 账号与密码」修改
+  </div>
+</form>
+
+<script>
+(function () {
+  var form = document.getElementById("loginForm");
+  var btn = document.getElementById("submitBtn");
+  var msg = document.getElementById("msg");
+
+  function fail(text) {
+    msg.textContent = text || "";
+    btn.disabled = false;
+    btn.textContent = "登录";
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var username = document.getElementById("username").value.trim();
+    var password = document.getElementById("password").value;
+    if (!username || !password) return fail("请填写账号和密码");
+
+    btn.disabled = true;
+    btn.textContent = "登录中…";
+    msg.textContent = "";
+
+    fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ username: username, password: password }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (res.ok) {
+            var next = new URLSearchParams(location.search).get("next");
+            location.replace(next && next.charAt(0) === "/" ? next : "/");
+            return;
+          }
+          throw new Error(body.message || "登录失败");
+        });
+      })
+      .catch(function (err) {
+        fail(err.message || "网络异常，服务可能没启动");
+      });
+  });
+})();
+</script>
+</body>
+</html>

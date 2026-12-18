@@ -1,0 +1,23 @@
+{
+  "name": "dootask-boss-schedule",
+  "version": "1.13.0",
+  "private": true,
+  "description": "老板日程 - 后端（Express + SQLite，数据库文件自动生成）",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
+
+
+
+
+
+

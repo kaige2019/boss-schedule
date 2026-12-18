@@ -2021,3 +2021,40 @@ input, select, textarea { font: inherit; color: inherit; }
 .sp-nav-item:not(.on):hover { background: var(--hover) !important; color: var(--text); }
 .sp-nav-item.on svg { color: var(--red); }
 .sp-nav-item:focus { outline: none; }
+/* ───────────── 1.13.0 ─────────────
+   登录 + 账号与密码 */
+
+.sp-field { display: block; margin: 0 6px 10px; }
+.sp-field span { display: block; margin-bottom: 5px; font-size: 12px; color: var(--text2); }
+.sp-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: .5px solid var(--line);
+  border-radius: 9px;
+  background: var(--field, rgba(118, 118, 128, .12));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.sp-field input:focus { outline: none; border-color: var(--red); background: var(--bg); }
+
+.sp-btn {
+  width: calc(100% - 12px);
+  margin: 4px 6px 0;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sp-btn.primary { background: var(--red); color: #fff; font-weight: 600; }
+.sp-btn.primary:hover { filter: brightness(1.06); }
+.sp-btn[disabled] { opacity: .6; cursor: default; }
+
+.sp-tip { min-height: 18px; margin: 8px 6px 0; font-size: 12px; color: var(--red); }
+.sp-tip.ok { color: #1ca050; }
+
+.sp-pane[data-pane="account"] .sp-net-row { padding: 2px 6px 6px; }
+.sp-pane[data-pane="account"] .sp-reset { margin-top: 12px; }
