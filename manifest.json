@@ -1,0 +1,12 @@
+{
+  "version": "1.11.0",
+  "files": [
+    { "remote": "app/index.html", "local": "app/public/index.html" },
+    { "remote": "app/assets/app.css", "local": "app/public/assets/app.css" },
+    { "remote": "app/assets/app.js", "local": "app/public/assets/app.js" },
+    { "remote": "app/assets/solarlunar.esm.js", "local": "app/public/assets/solarlunar.esm.js" },
+    { "remote": "server/index.js", "local": "app/src/index.js" },
+    { "remote": "server/db.js", "local": "app/src/db.js" },
+    { "remote": "launcher.ps1", "local": "launcher.ps1" }
+  ]
+}

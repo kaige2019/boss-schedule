@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>老板日程</title>
+<link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/app.css?v=1100">
+</head>
+<body>
+
+<div class="app">
+  <main class="main">
+    <div class="toolbar">
+      <div class="seg" id="viewSeg" role="tablist" aria-label="视图">
+        <button type="button" data-view="day" role="tab">日</button>
+        <button type="button" data-view="week" role="tab">周</button>
+        <button type="button" data-view="month" class="on" role="tab">月</button>
+        <button type="button" data-view="list" role="tab">清单</button>
+      </div>
+      <div class="toolbar-right">
+        <div class="search" id="searchBox">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M10.5 10.5 14 14M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input type="search" id="searchInput" placeholder="搜索" autocomplete="off" aria-label="搜索日程">
+        </div>
+        <button class="tool-link" id="fsBtn" type="button" title="字号">Aa</button>
+        <button class="tool-link" id="exportBtn" type="button">导出</button>
+        <div class="side-user" id="railUser"></div>
+        <button class="plus lg" id="addBtn" type="button" aria-label="新建日程">＋</button>
+      </div>
+    </div>
+
+    <div class="titlebar">
+      <h1 id="periodTitle">2026年12月</h1>
+      <div class="clock" id="clock" aria-live="off">
+        <b id="clockTime">--:--</b><i id="clockSec">--</i><span id="clockMeta"></span>
+      </div>
+      <div class="nav">
+        <button class="navbtn" id="prevBtn" type="button" aria-label="上一段">‹</button>
+        <button class="navbtn txt" id="todayBtn" type="button">今天</button>
+        <button class="navbtn" id="nextBtn" type="button" aria-label="下一段">›</button>
+      </div>
+    </div>
+
+    <section class="board" id="board" aria-live="polite"></section>
+  </main>
+
+  <aside class="arp" id="panel" aria-label="万年历与全部日程">
+    <div class="alm" id="almanac"></div>
+    <div class="arp-head today-head"><span>今日日程</span><em id="todayCount"></em><button type="button" class="arp-add" id="todayAdd" title="添加今天日程">＋</button></div>
+    <div class="arp-today" id="todayList"></div>
+    <div class="arp-head"><span>全部日程</span><em id="arpCount"></em><button type="button" class="arp-add" id="arpAdd" title="添加今天日程">＋</button></div>
+    <div class="arp-list" id="arpList"></div>
+  </aside>
+</div>
+
+<div class="popover-scrim" id="popoverScrim" hidden></div>
+<div class="popover" id="dayPopover" hidden></div>
+
+<div class="setpanel" id="setPanel" hidden>
+  <div class="sp-head"><b>设置</b><button type="button" id="setClose">完成</button></div>
+  <div class="sp-body">
+    <div class="sp-sec">日历显示</div>
+    <div class="sp-row">
+      <span class="sp-name">时钟</span>
+      <div class="sp-step">
+        <button type="button" data-k="clock" data-d="-1">−</button><b id="vClock">28</b><button type="button" data-k="clock" data-d="1">+</button>
+      </div>
+      <select id="fClock" data-k="fontClock"></select>
+    </div>
+    <div class="sp-row">
+      <span class="sp-name">阳历</span>
+      <div class="sp-step">
+        <button type="button" data-k="num" data-d="-1">−</button><b id="vNum">21</b><button type="button" data-k="num" data-d="1">+</button>
+      </div>
+      <select id="fNum" data-k="fontNum"></select>
+    </div>
+    <div class="sp-row">
+      <span class="sp-name">星期</span>
+      <div class="sp-step">
+        <button type="button" data-k="head" data-d="-1">−</button><b id="vHead">15</b><button type="button" data-k="head" data-d="1">+</button>
+      </div>
+      <select id="fHead" data-k="fontHead"></select>
+    </div>
+    <div class="sp-row">
+      <span class="sp-name">农历</span>
+      <div class="sp-step">
+        <button type="button" data-k="lun" data-d="-1">−</button><b id="vLun">12.5</b><button type="button" data-k="lun" data-d="1">+</button>
+      </div>
+      <select id="fLun" data-k="fontLun"></select>
+    </div>
+    <div class="sp-row">
+      <span class="sp-name">日程</span>
+      <div class="sp-step">
+        <button type="button" data-k="ev" data-d="-1">−</button><b id="vEv">13.5</b><button type="button" data-k="ev" data-d="1">+</button>
+      </div>
+      <select id="fEv" data-k="fontEv"></select>
+    </div>
+    <button type="button" class="sp-reset" id="setReset">恢复默认</button>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<form class="sheet" id="sheet" hidden novalidate>
+  <div class="sheet-head">
+    <button class="link" type="button" id="cancelBtn">取消</button>
+    <h2 id="sheetTitle">新日程</h2>
+    <button class="link strong" type="submit">完成</button>
+  </div>
+
+  <div class="sheet-body">
+    <label class="field">
+      <span>标题</span>
+      <input name="title" maxlength="120" placeholder="与供应商洽谈 Q1 供货" required>
+    </label>
+
+    <label class="field">
+      <span>日期</span>
+      <input type="date" name="date" required>
+    </label>
+
+    <div class="inline-field">
+      <span>全天</span>
+      <label class="switch"><input type="checkbox" name="all_day"><i></i></label>
+      <div class="time-pair" id="timePair">
+        <input type="time" name="start" aria-label="开始时间">
+        <em>–</em>
+        <input type="time" name="end" aria-label="结束时间">
+      </div>
+    </div>
+
+    <div class="field">
+      <span>类别</span>
+      <div class="chips" id="catChips"></div>
+    </div>
+
+    <div class="grid2">
+      <label class="field">
+        <span>状态</span>
+        <select name="status">
+          <option value="pending">待确认</option>
+          <option value="confirmed">已确认</option>
+          <option value="done">已完成</option>
+          <option value="canceled">已取消</option>
+        </select>
+      </label>
+      <div class="field">
+        <span>优先级</span>
+        <div class="chips" id="priChips"></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <label class="field">
+        <span>地点</span>
+        <input name="place" maxlength="120" placeholder="公司 3 号会议室">
+      </label>
+      <label class="field">
+        <span>参与人</span>
+        <input name="attendees" maxlength="200" placeholder="张总、李经理">
+      </label>
+    </div>
+
+    <label class="field">
+      <span>备注</span>
+      <textarea name="note" rows="3" maxlength="1000" placeholder="需要提前准备的材料、接送安排等"></textarea>
+    </label>
+
+    <label class="field oper-field">
+      <span>添加人</span>
+      <input name="oper" maxlength="20" placeholder="你的名字，多人共用时会标在日程上">
+    </label>
+  </div>
+
+  <div class="sheet-foot">
+    <button class="danger" type="button" id="deleteBtn" hidden>删除日程</button>
+    <div class="grow"></div>
+    <span class="hint" id="sheetHint"></span>
+  </div>
+</form>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script type="module" src="./assets/app.js?v=1100"></script>
+</body>
+</html>
