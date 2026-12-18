@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1121">
+<link rel="stylesheet" href="./assets/app.css?v=1124">
 </head>
 <body>
 
@@ -48,10 +48,13 @@
 
   <aside class="arp" id="panel" aria-label="万年历与全部日程">
     <div class="alm" id="almanac"></div>
-    <div class="arp-head"><span>全部日程</span><em id="arpCount"></em><button type="button" class="arp-add" id="arpAdd" title="添加今天日程">＋</button></div>
-    <div class="arp-list" id="arpList"></div>
-    <div class="arp-head today-head"><span>今日日程</span><em id="todayCount"></em><button type="button" class="arp-add" id="todayAdd" title="添加今天日程">＋</button></div>
-    <div class="arp-today" id="todayList"></div>
+    <div class="arp-tabs" role="tablist">
+      <button type="button" class="arp-tab on" id="tabAll" data-tab="all" role="tab">全部日程<em id="arpCount"></em></button>
+      <button type="button" class="arp-tab" id="tabToday" data-tab="today" role="tab">今日日程<em id="todayCount"></em></button>
+      <button type="button" class="arp-add" id="arpAdd" title="添加今天日程">＋</button>
+    </div>
+    <div class="arp-pane" id="paneAll"><div class="arp-list" id="arpList"></div></div>
+    <div class="arp-pane" id="paneToday" hidden><div class="arp-today" id="todayList"></div></div>
     <div class="arp-head log-head"><span>操作记录</span><em id="logCount"></em></div>
     <div class="arp-log" id="logList"></div>
   </aside>
@@ -193,6 +196,6 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1121"></script>
+<script type="module" src="./assets/app.js?v=1124"></script>
 </body>
 </html>

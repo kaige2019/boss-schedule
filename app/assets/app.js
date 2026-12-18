@@ -39,6 +39,7 @@ const S = {
   logs: [],
   hosted: false,      // 是否在 DooTask 里打开（能拿到应用令牌与登录身份）
   oper: "",           // 当前添加人：DooTask 模式取登录昵称，本地模式取本机保存的名字
+  panelTab: "all",    // 右栏页签：all=全部日程，today=今日日程
 };
 
 /* ───────────── 基础工具 ───────────── */
@@ -424,6 +425,20 @@ function renderPanel() {
     .join("");
 
   renderLogs();
+  applyPanelTab();
+}
+
+/* 右栏「全部日程 / 今日日程」同一排两个页签，点哪个下面看哪个 */
+function applyPanelTab() {
+  const tab = S.panelTab === "today" ? "today" : "all";
+  const a = $("#paneAll");
+  const b = $("#paneToday");
+  if (a) a.hidden = tab !== "all";
+  if (b) b.hidden = tab !== "today";
+  document.querySelectorAll(".arp-tab").forEach((el) => {
+    el.classList.toggle("on", el.dataset.tab === tab);
+    el.setAttribute("aria-selected", el.dataset.tab === tab ? "true" : "false");
+  });
 }
 
 /* ───────────── 操作记录 ───────────── */
@@ -838,9 +853,12 @@ async function moveToDay(id, key) {
   }
 }
 
-/* ───────────── 过期日程提醒（10 秒自动关） ───────────── */
+/* ───────────── 临近开始提醒（5 分钟内，10 秒自动关） ───────────── */
 
-function showPastPopup(list) {
+const REMIND_AHEAD_MS = 5 * 60 * 1000;
+const remindedIds = new Set();
+
+function showSoonPopup(list) {
   if (!list.length) return;
   const scrim = document.createElement("div");
   scrim.className = "pp-scrim";
@@ -848,17 +866,18 @@ function showPastPopup(list) {
     .slice(0, 8)
     .map((e) => {
       const d = new Date(e.start_at);
+      const mins = Math.max(1, Math.round((d.getTime() - Date.now()) / 60000));
       const c = (CATS[e.category] || CATS.other).c;
       return `<div class="pp-row" style="--c:${esc(c)}">
         <i></i>
-        <b>${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm(d)}</b>
+        <b>${hm(d)} · ${mins} 分钟后</b>
         <span>${esc(e.title)}</span>
         <em>${esc(e.created_by || "")}</em>
       </div>`;
     })
     .join("");
-  scrim.innerHTML = `<div class="pp-box" role="dialog" aria-label="过期日程提醒">
-    <div class="pp-head"><b>${list.length} 条日程已过期</b><button type="button" class="pp-x" id="ppOk">关闭</button></div>
+  scrim.innerHTML = `<div class="pp-box" role="dialog" aria-label="日程即将开始">
+    <div class="pp-head"><b>${list.length} 条日程 5 分钟内开始</b><button type="button" class="pp-x" id="ppOk">关闭</button></div>
     <div class="pp-list">${rows}${list.length > 8 ? `<div class="pp-more">还有 ${list.length - 8} 条…</div>` : ""}</div>
     <div class="pp-foot"><span id="ppLeft">10</span> 秒后自动关闭</div>
   </div>`;
@@ -881,15 +900,24 @@ function showPastPopup(list) {
   });
 }
 
-async function checkPastEvents() {
+async function checkUpcoming() {
   try {
     const now = new Date();
-    const from = new Date(now.getTime() - 45 * DAY_MS);
+    const to = new Date(now.getTime() + REMIND_AHEAD_MS);
     const list = await api(
-      `/api/schedules?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(now.toISOString())}&limit=500`
+      `/api/schedules?from=${encodeURIComponent(now.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=60`
     );
-    const past = list.filter(pastOf).sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
-    if (past.length) showPastPopup(past);
+    const soon = (list || [])
+      .filter((e) => {
+        if (!e || e.status === "done" || e.status === "canceled") return false;
+        const s = new Date(e.start_at).getTime();
+        if (!Number.isFinite(s)) return false;
+        return s > now.getTime() && s - now.getTime() <= REMIND_AHEAD_MS && !remindedIds.has(String(e.id));
+      })
+      .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+    if (!soon.length) return;
+    soon.forEach((e) => remindedIds.add(String(e.id)));
+    showSoonPopup(soon);
   } catch (_) { /* 提醒失败不影响主流程 */ }
 }
 
@@ -1461,8 +1489,12 @@ function bind() {
   const arpAdd = $("#arpAdd");
   if (arpAdd) arpAdd.addEventListener("click", () => openSheet(null, { date: ymd(new Date()) }));
 
-  const todayAdd = $("#todayAdd");
-  if (todayAdd) todayAdd.addEventListener("click", () => openSheet(null, { date: ymd(new Date()) }));
+  document.querySelectorAll(".arp-tab").forEach((el) => {
+    el.addEventListener("click", () => {
+      S.panelTab = el.dataset.tab === "today" ? "today" : "all";
+      applyPanelTab();
+    });
+  });
 
   const todayBoxEl = $("#todayList");
   if (todayBoxEl) {
@@ -1786,7 +1818,8 @@ async function boot() {
     render();
     await loadLogs();
     renderLogs();
-    checkPastEvents();
+    checkUpcoming();
+    setInterval(checkUpcoming, 30 * 1000);
   } catch (err) {
     $("#board").innerHTML = `<p class="empty">${esc(
       err.status === 401 ? "没有访问权限，请从 DooTask 打开这个应用" : err.message || "加载失败"

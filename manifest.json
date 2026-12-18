@@ -1,5 +1,5 @@
 {
-  "version": "1.12.3",
+  "version": "1.12.4",
   "files": [
     { "remote": "app/index.html", "local": "app/public/index.html" },
     { "remote": "app/assets/app.css", "local": "app/public/assets/app.css" },
@@ -13,5 +13,6 @@
     { "remote": "launcher.ps1", "local": "launcher.ps1" }
   ]
 }
+
 
 

@@ -1788,3 +1788,41 @@ input, select, textarea { font: inherit; color: inherit; }
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* ═════════════ 1.12.4：全部 / 今日 同排页签，点哪个看哪个 ═════════════ */
+
+.arp-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--line2);
+}
+.arp-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text2);
+  font: inherit;
+  font-size: calc(var(--fs-ev) * .96);
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.arp-tab em { font-style: normal; font-size: 11px; color: var(--text3); }
+.arp-tab:hover { background: var(--hover2, rgba(120, 120, 128, .10)); }
+.arp-tab.on { background: var(--hover2, rgba(120, 120, 128, .16)); color: var(--text); font-weight: 600; }
+.arp-tab.on em { color: var(--text2); }
+.arp-tabs .arp-add { margin-left: auto; }
+
+.arp-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.arp-pane[hidden] { display: none; }
+.arp-pane .arp-list,
+.arp-pane .arp-today { flex: 1 1 auto; max-height: none; min-height: 0; overflow-y: auto; }
+.arp-pane .arp-today::before { display: none; }
+
+.arp-log { flex: 0 1 auto; max-height: 30%; }
