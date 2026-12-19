@@ -26,7 +26,7 @@ import (
 var pkgZip []byte
 
 const appName = "老板日程"
-const appVer = "1.13.2"
+const appVer = "1.13.3"
 
 var (
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")

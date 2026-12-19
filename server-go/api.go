@@ -102,6 +102,7 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/schedules/{id}", a.withAuth(a.handleScheduleDelete))
 
 	mux.HandleFunc("GET /api/logs", a.withAuth(a.handleLogs))
+	mux.HandleFunc("GET /api/logs/file", a.withAuth(a.handleLogFile))
 	mux.HandleFunc("GET /api/net", a.withAuth(a.handleNet))
 	mux.HandleFunc("GET /api/export.ics", a.withAuth(a.handleICS))
 

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运行日志 · 老板日程</title>
+<link rel="icon" href="./assets/logo.svg">
+<style>
+  :root {
+    --bg: #f6f6f7;
+    --card: #fff;
+    --text: #1c1c1e;
+    --text2: #6b6b70;
+    --text3: #9a9aa0;
+    --line: rgba(0, 0, 0, .09);
+    --field: #f0f0f2;
+    --hover: rgba(0, 0, 0, .05);
+    --red: #d33;
+    --green: #1ca050;
+    --amber: #b25000;
+    --blue: #0a84ff;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131315;
+      --card: #1c1c1f;
+      --text: #f2f2f5;
+      --text2: #a0a0a8;
+      --text3: #75757d;
+      --line: rgba(255, 255, 255, .12);
+      --field: #26262a;
+      --hover: rgba(255, 255, 255, .07);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 18px;
+    background: var(--card);
+    border-bottom: .5px solid var(--line);
+  }
+  header b { font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+  header .sep { color: var(--text3); }
+  header .meta { margin-left: auto; display: flex; align-items: center; gap: 14px; color: var(--text2); font-size: 12px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 5px; vertical-align: 1px; }
+  .dot.paused { background: var(--text3); }
+  .tabs { display: flex; gap: 4px; padding: 10px 18px 0; }
+  .tab {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 9px 9px 0 0;
+    background: transparent;
+    color: var(--text2);
+    font: inherit;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab:hover { color: var(--text); background: var(--hover); }
+  .tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--red); background: var(--card); }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; }
+  .bar input[type="search"] {
+    flex: 1 1 auto; max-width: 320px; height: 30px; padding: 0 10px;
+    border: .5px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: inherit;
+  }
+  .bar select {
+    height: 30px; padding: 0 8px; border: .5px solid var(--line); border-radius: 8px;
+    background: var(--field); color: var(--text); font: inherit;
+  }
+  .bar .btn {
+    height: 30px; padding: 0 12px; border: .5px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); font: inherit; cursor: pointer;
+  }
+  .bar .btn:hover { background: var(--hover); }
+  .bar .spacer { flex: 1 1 auto; }
+  main { flex: 1 1 auto; min-height: 0; padding: 0 18px 16px; }
+  .logbox {
+    height: 100%;
+    overflow: auto;
+    padding: 10px 12px;
+    border: .5px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-all;
+    tab-size: 2;
+  }
+  .logbox .ln { display: flex; gap: 10px; }
+  .logbox .no { flex: none; width: 3.2em; text-align: right; color: var(--text3); user-select: none; }
+  .logbox .tx { flex: 1 1 auto; min-width: 0; }
+  .lvl-error .tx, .lvl-error .no { color: #d70015; }
+  .lvl-warn .tx { color: var(--amber); }
+  .lvl-ok .tx { color: var(--green); }
+  .empty { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--text3); font-family: inherit; }
+  mark { background: rgba(255, 204, 0, .35); color: inherit; border-radius: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <b>运行日志</b>
+  <span class="sep">·</span>
+  <span id="fileLabel" style="color:var(--text2)">server.log</span>
+  <div class="meta">
+    <span id="stat">—</span>
+    <span><i class="dot" id="liveDot"></i><span id="liveText">自动刷新 3 秒</span></span>
+  </div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button class="tab on" data-name="server">服务</button>
+  <button class="tab" data-name="err">错误</button>
+  <button class="tab" data-name="launcher">启动器</button>
+  <button class="tab" data-name="panel">面板</button>
+  <button class="tab" data-name="busy">端口占用</button>
+</div>
+
+<div class="bar">
+  <input type="search" id="q" placeholder="过滤关键字，比如 error、18888">
+  <select id="tail">
+    <option value="300">最近 300 行</option>
+    <option value="1000" selected>最近 1000 行</option>
+    <option value="3000">最近 3000 行</option>
+  </select>
+  <span class="spacer"></span>
+  <button class="btn" id="pause">暂停刷新</button>
+  <button class="btn" id="copy">复制</button>
+  <button class="btn" id="download">下载</button>
+</div>
+
+<main><div class="logbox" id="box"><div class="empty">读取中…</div></div></main>
+
+<script>
+(function () {
+  var box = document.getElementById("box");
+  var stat = document.getElementById("stat");
+  var fileLabel = document.getElementById("fileLabel");
+  var q = document.getElementById("q");
+  var tail = document.getElementById("tail");
+  var pauseBtn = document.getElementById("pause");
+  var liveDot = document.getElementById("liveDot");
+  var liveText = document.getElementById("liveText");
+  var name = "server";
+  var timer = null;
+  var paused = false;
+  var lastText = "";
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function levelOf(line) {
+    if (/\b(error|fatal|panic|失败|错误|异常)\b/i.test(line)) return "lvl-error";
+    if (/\b(warn|警告)\b/i.test(line)) return "lvl-warn";
+    if (/\b(ok|成功|已启动|就绪|listening)\b/i.test(line)) return "lvl-ok";
+    return "";
+  }
+
+  function paint(text) {
+    var keyword = q.value.trim();
+    if (!text) {
+      box.innerHTML = '<div class="empty">这个日志还是空的</div>';
+      return;
+    }
+    var lines = text.split("\n");
+    var out = [];
+    var re = keyword ? new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi") : null;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var cls = levelOf(line);
+      if (re && !re.test(line)) continue;
+      re && (re.lastIndex = 0);
+      var html = re ? esc(line).replace(re, function (m) { return "<mark>" + m + "</mark>"; }) : esc(line);
+      out.push('<div class="ln ' + cls + '"><span class="no">' + (i + 1) + '</span><span class="tx">' + html + "</span></div>");
+    }
+    box.innerHTML = out.length ? out.join("") : '<div class="empty">没有匹配「' + esc(keyword) + '」的行</div>';
+  }
+
+  function when(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function kb(n) {
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / 1024 / 1024).toFixed(1) + " MB";
+  }
+
+  function load() {
+    fetch("/api/logs/file?name=" + encodeURIComponent(name) + "&tail=" + tail.value, {
+      credentials: "same-origin",
+    })
+      .then(function (r) {
+        if (r.status === 401) { location.replace("/login.html?next=" + encodeURIComponent("/logs.html")); throw new Error("需要登录"); }
+        return r.json();
+      })
+      .then(function (d) {
+        fileLabel.textContent = d.file || "";
+        if (!d.exists) {
+          stat.textContent = "文件还没生成";
+          box.innerHTML = '<div class="empty">还没有 ' + esc(d.file) + "，服务跑起来、有动静之后才会有内容</div>";
+          lastText = "";
+          return;
+        }
+        stat.textContent = d.lines + " 行 · " + kb(d.size) + " · " + when(d.modified);
+        if (d.text !== lastText) {
+          lastText = d.text;
+          paint(d.text);
+        }
+      })
+      .catch(function (err) {
+        stat.textContent = err.message || "读取失败";
+      });
+  }
+
+  document.getElementById("tabs").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".tab");
+    if (!b) return;
+    name = b.dataset.name;
+    Array.prototype.forEach.call(this.querySelectorAll(".tab"), function (t) {
+      t.classList.toggle("on", t === b);
+    });
+    lastText = "";
+    load();
+  });
+
+  q.addEventListener("input", function () { paint(lastText); });
+  tail.addEventListener("change", function () { lastText = ""; load(); });
+
+  pauseBtn.addEventListener("click", function () {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "继续刷新" : "暂停刷新";
+    liveDot.className = "dot" + (paused ? " paused" : "");
+    liveText.textContent = paused ? "已暂停" : "自动刷新 3 秒";
+  });
+
+  document.getElementById("copy").addEventListener("click", function () {
+    navigator.clipboard.writeText(lastText || "").then(function () {
+      var t = document.getElementById("copy");
+      t.textContent = "已复制";
+      setTimeout(function () { t.textContent = "复制"; }, 1200);
+    });
+  });
+
+  document.getElementById("download").addEventListener("click", function () {
+    var blob = new Blob([lastText || ""], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name + ".log";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+  });
+
+  load();
+  timer = setInterval(function () { if (!paused) load(); }, 3000);
+})();
+</script>
+</body>
+</html>

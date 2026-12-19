@@ -2092,3 +2092,13 @@ input, select, textarea { font: inherit; color: inherit; }
 .lg.lg-auth { display: flex; align-items: baseline; gap: 8px; }
 .lg.lg-auth .lg-a { grid-row: auto; }
 .lg.lg-auth .lg-m { grid-column: auto; flex: 1 1 auto; min-width: 0; }
+
+/* 1.13.3：记录人只读展示（添加人 = 登录账号） */
+.field .oper-who {
+  background: var(--field);
+  border-radius: 11px;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}

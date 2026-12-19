@@ -270,6 +270,11 @@ async function api(path, options = {}) {
 
   let res = await send(false);
   if (res.status === 401 && S.hosted) res = await send(true); // 令牌过期重取一次
+  if (res.status === 401 && !S.hosted) {
+    // 本地版：没登录 / 会话过期，回登录页
+    location.replace("/login.html?next=" + encodeURIComponent(location.pathname + location.search));
+    throw new Error("请先登录");
+  }
 
   const text = await res.text();
   let data = null;
@@ -360,8 +365,13 @@ function renderPanel() {
   if (todayBox) {
     const todayKey = ymd(new Date());
     const todayList = visibleEvents()
-      .filter((e) => ymd(new Date(e.start_at)) === todayKey && !pastOf(e))
-      .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+      // 今天的所有日程都要看得见：已过时间的排在后面淡显，不再被过滤掉
+      .filter((e) => ymd(new Date(e.start_at)) === todayKey)
+      .sort((a, b) => {
+        const pa = pastOf(a) ? 1 : 0;
+        const pb = pastOf(b) ? 1 : 0;
+        return pa - pb || new Date(a.start_at) - new Date(b.start_at);
+      });
     const cnt = $("#todayCount");
     if (cnt) cnt.textContent = todayList.length ? `${todayList.length} 项` : "";
     todayBox.innerHTML = todayList.length
@@ -449,7 +459,15 @@ const LOG_ACTION = {
   move: "移动",
   update: "修改",
   delete: "删除",
+  login: "登录",
+  logout: "退出",
+  register: "注册",
+  password: "改密码",
+  login_fail: "登录失败",
 };
+
+// 登录类日志只显示人、时间、设备，不带日程日期
+const LOG_AUTH_ACTIONS = new Set(["login", "logout", "register", "password", "login_fail"]);
 
 async function loadLogs() {
   try {
@@ -457,6 +475,35 @@ async function loadLogs() {
   } catch (_) {
     S.logs = [];
   }
+}
+
+async function loadUsers() {
+  try {
+    S.users = await api("/api/users");
+  } catch (_) {
+    S.users = [];
+  }
+}
+
+function renderUsers() {
+  const box = $("#spUsers");
+  if (!box) return;
+  const list = S.users || [];
+  if (!list.length) {
+    box.innerHTML = `<p class="empty tiny">只有你一个</p>`;
+    return;
+  }
+  box.innerHTML = list
+    .map((u) => {
+      const d = u.created_at ? new Date(u.created_at) : null;
+      const joined = d && !isNaN(d) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : "";
+      const n = u.schedule_count || 0;
+      return `<div class="sp-user${u.is_me ? " me" : ""}">
+        <span class="sp-user-n">${esc(u.username)}${u.is_me ? "（我）" : ""}</span>
+        <span class="sp-user-m">${n ? `排过 ${n} 条` : "还没排过"}${joined ? ` · ${joined} 加入` : ""}</span>
+      </div>`;
+    })
+    .join("");
 }
 
 function renderLogs() {
@@ -474,8 +521,15 @@ function renderLogs() {
       const d = new Date(r.created_at);
       const when = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm(d)}`;
       const who = r.actor || "未署名";
+      const label = esc(LOG_ACTION[r.action] || r.action);
+      if (LOG_AUTH_ACTIONS.has(r.action)) {
+        return `<div class="lg lg-auth ${esc(r.action)}">
+        <span class="lg-a">${label}</span>
+        <span class="lg-m">${esc(who)} · ${when}${r.detail ? ` · ${esc(r.detail)}` : ""}</span>
+      </div>`;
+      }
       return `<div class="lg ${esc(r.action)}">
-        <span class="lg-a">${esc(LOG_ACTION[r.action] || r.action)}</span>
+        <span class="lg-a">${label}</span>
         <span class="lg-n">${esc(r.title || "")}</span>
         <span class="lg-m">${esc(who)} · ${when}${r.detail ? ` · ${esc(r.detail)}` : ""}</span>
       </div>`;
@@ -884,6 +938,20 @@ function showSoonPopup(list) {
   </div>`;
   document.body.appendChild(scrim);
 
+  // 页面在后台时补一条系统通知，免得看不见弹窗
+  try {
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+      const first = list[0];
+      const d0 = new Date(first.start_at);
+      const n = new Notification("日程即将开始", {
+        body: `${hm(d0)} ${first.title}${list.length > 1 ? ` 等 ${list.length} 条` : ""}`,
+        tag: "bs-soon",
+        renotify: true,
+      });
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+  } catch (_) { /* 通知被拒就只弹页面弹窗 */ }
+
   let left = 10;
   const leftEl = scrim.querySelector("#ppLeft");
   const timer = setInterval(() => {
@@ -1209,8 +1277,8 @@ function collect() {
     place: el.place.value.trim(),
     attendees: el.attendees.value.trim(),
     note: el.note.value.trim(),
-    created_by: (el.oper && el.oper.value.trim()) || operName() || "",
-    actor: (el.oper && el.oper.value.trim()) || operName() || "",
+    created_by: operName() || "",
+    actor: operName() || "",
   };
 }
 
@@ -1224,17 +1292,7 @@ async function save(ev) {
     return;
   }
 
-  // 本地模式：记住这次填的添加人，之后每次默认带上
-  if (!S.hosted && el.oper && !S.editing) {
-    const who = el.oper.value.trim();
-    if (!who) {
-      toast("填一下添加人，多人共用时才知道是谁加的");
-      el.oper.focus();
-      return;
-    }
-    S.oper = who;
-    try { localStorage.setItem("bs_oper", who); } catch (_) { /* 隐私模式忽略 */ }
-  }
+  // 1.13.3：添加人一律是登录账号，这里不再拦截保存
 
   const btn = $('button[type="submit"]', sheet);
   btn.disabled = true;
@@ -1245,7 +1303,13 @@ async function save(ev) {
       toast("已保存");
     } else {
       saved = await api("/api/schedules", { method: "POST", body: JSON.stringify(payload) });
-      toast("已添加");
+      const d = new Date((saved && saved.start_at) || payload.start_at);
+      const today = ymd(d) === ymd(new Date());
+      toast(
+        `已添加到 ${d.getMonth() + 1}月${d.getDate()}日 ${saved && saved.all_day ? "全天" : hm(d)}${
+          today ? "" : "，已跳到这天"
+        }`
+      );
     }
     // 重复日程提醒：同一天、同名
     if (saved && Array.isArray(saved.duplicates) && saved.duplicates.length) {
@@ -1254,6 +1318,8 @@ async function save(ev) {
     }
     closeSheet();
     await refresh();
+    // 保存后把日历和右栏都切到这条日程那天，避免“保存了但看不见”
+    jumpToDate(new Date((saved && saved.start_at) || payload.start_at));
     await loadLogs();
     renderLogs();
   } catch (err) {
@@ -1261,6 +1327,16 @@ async function save(ev) {
   } finally {
     btn.disabled = false;
   }
+}
+
+/* 把视图定位到某一天：月/周/日视图翻到那个日期，右栏若停在“今日日程”且不是今天则切到“全部日程” */
+function jumpToDate(date) {
+  const d = startOfDay(date);
+  S.selected = d;
+  S.cursor = d;
+  if (S.panelTab === "today" && !sameDay(d, new Date())) S.panelTab = "all";
+  render();
+  applyPanelTab();
 }
 
 async function removeEvent() {
@@ -1412,6 +1488,9 @@ function openSetPanel() {
   applySetPane(S.setPane);
   loadNet();
   loadLogs().then(renderLogs);
+  loadUsers().then(renderUsers);
+  const acct = $("#acctName");
+  if (acct) acct.textContent = (S.me && (S.me.name || S.me.username)) || "—";
 }
 
 function closeSetPanel() {
@@ -1423,7 +1502,7 @@ function closeSetPanel() {
 
 /* 设置弹窗左栏：日历显示 / 手机与局域网 / 操作记录 */
 function applySetPane(name) {
-  const pane = ["display", "net", "logs"].includes(name) ? name : "display";
+  const pane = ["display", "net", "logs", "account"].includes(name) ? name : "display";
   S.setPane = pane;
   $$(".sp-nav-item").forEach((el) => {
     const on = el.dataset.pane === pane;
@@ -1578,6 +1657,51 @@ function bind() {
       STYLE = baseStyle();
       applyStyle(true);
     });
+
+    /* 账号与密码 */
+    const pwMsg = $("#pwMsg");
+    const say = (text, ok) => {
+      if (!pwMsg) return;
+      pwMsg.textContent = text || "";
+      pwMsg.classList.toggle("ok", Boolean(ok));
+    };
+    const pwSave = $("#pwSave");
+    if (pwSave) {
+      pwSave.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        const oldPwd = ($("#pwOld") || {}).value || "";
+        const p1 = ($("#pwNew") || {}).value || "";
+        const p2 = ($("#pwNew2") || {}).value || "";
+        if (!oldPwd || !p1) return say("请填写当前密码和新密码");
+        if (p1.length < 6) return say("新密码至少 6 位");
+        if (p1 !== p2) return say("两次输入的新密码不一致");
+        pwSave.disabled = true;
+        try {
+          await api("/api/password", { method: "POST", body: JSON.stringify({ old: oldPwd, new: p1 }) });
+          say("密码已更新，下次登录用新密码", true);
+          ["#pwOld", "#pwNew", "#pwNew2"].forEach((sel) => {
+            const el = $(sel);
+            if (el) el.value = "";
+          });
+        } catch (err) {
+          say(err.message || "保存失败");
+        } finally {
+          pwSave.disabled = false;
+        }
+      });
+    }
+    const logoutBtn = $("#logoutBtn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        try {
+          await api("/api/logout", { method: "POST" });
+        } catch (_) {
+          /* 忽略，直接跳登录页 */
+        }
+        location.replace("/login.html");
+      });
+    }
   }
   document.addEventListener("click", (ev) => {
     const panel = $("#setPanel");
@@ -1761,10 +1885,13 @@ function applyTheme() {
 
 function renderOperator() {
   const box = $("#railUser");
-  if (!box) return;
   const who = operName();
-  const initial = who ? who.slice(0, 1) : "?";
-  box.innerHTML = `<b>${esc(initial)}</b><span>${esc(who || "未设置添加人")}</span>`;
+  const whoEl = $("#operWho");
+  if (whoEl) whoEl.textContent = who || "—";
+  if (box) {
+    const initial = who ? who.slice(0, 1) : "?";
+    box.innerHTML = `<b>${esc(initial)}</b><span>${esc(who || "未登录")}</span>`;
+  }
 }
 
 /* 在 DooTask 里拿令牌与登录昵称；不在 DooTask 里就用本机保存的名字 */
@@ -1844,7 +1971,21 @@ async function boot() {
     await loadLogs();
     renderLogs();
     checkUpcoming();
-    setInterval(checkUpcoming, 30 * 1000);
+    // 20 秒一次，5 分钟窗口不会漏；切回页面时立刻再查一遍
+    setInterval(checkUpcoming, 20 * 1000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkUpcoming();
+    });
+    // 用户第一次点击时申请一次系统通知权限（弹窗在后台也能提醒）
+    document.addEventListener(
+      "click",
+      () => {
+        try {
+          if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+        } catch (_) { /* 忽略 */ }
+      },
+      { once: true }
+    );
   } catch (err) {
     $("#board").innerHTML = `<p class="empty">${esc(
       err.status === 401 ? "没有访问权限，请从 DooTask 打开这个应用" : err.message || "加载失败"

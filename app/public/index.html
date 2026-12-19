@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1126">
+<link rel="stylesheet" href="./assets/app.css?v=1133">
 </head>
 <body>
 
@@ -69,6 +69,7 @@
       <button type="button" class="sp-nav-item on" data-pane="display" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>日历显示</button>
       <button type="button" class="sp-nav-item" data-pane="net" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.6h2"/></svg>手机与局域网</button>
       <button type="button" class="sp-nav-item" data-pane="logs" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg>操作记录<em class="sp-nav-em" id="spLogCount"></em></button>
+      <button type="button" class="sp-nav-item" data-pane="account" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8.2" r="3.4"/><path d="M4.8 20c.7-3.6 3.7-5.6 7.2-5.6s6.5 2 7.2 5.6"/></svg>账号与密码</button>
     </nav>
     <div class="sp-content">
       <section class="sp-pane on" data-pane="display">
@@ -118,6 +119,19 @@
       </section>
       <section class="sp-pane" data-pane="logs">
         <div class="sp-log" id="spLog"></div>
+      </section>
+      <section class="sp-pane" data-pane="account">
+        <div class="sp-sec">登录账号</div>
+        <div class="sp-net-row"><span>当前</span><b id="acctName">…</b></div>
+        <div class="sp-sec">使用者</div>
+        <div class="sp-users" id="spUsers"><p class="empty tiny">读取中…</p></div>
+        <div class="sp-sec">修改密码</div>
+        <label class="sp-field"><span>当前密码</span><input id="pwOld" type="password" autocomplete="current-password"></label>
+        <label class="sp-field"><span>新密码</span><input id="pwNew" type="password" autocomplete="new-password" placeholder="至少 6 位"></label>
+        <label class="sp-field"><span>确认新密码</span><input id="pwNew2" type="password" autocomplete="new-password"></label>
+        <button type="button" class="sp-btn primary" id="pwSave">保存新密码</button>
+        <div class="sp-tip" id="pwMsg"></div>
+        <button type="button" class="sp-reset" id="logoutBtn">退出登录</button>
       </section>
     </div>
   </div>
@@ -189,10 +203,10 @@
       <textarea name="note" rows="3" maxlength="1000" placeholder="需要提前准备的材料、接送安排等"></textarea>
     </label>
 
-    <label class="field oper-field">
-      <span>添加人</span>
-      <input name="oper" maxlength="20" placeholder="你的名字，多人共用时会标在日程上">
-    </label>
+    <div class="field oper-field">
+      <span>记录人</span>
+      <b class="oper-who" id="operWho">—</b>
+    </div>
   </div>
 
   <div class="sheet-foot">
@@ -206,7 +220,8 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1126"></script>
+<script type="module" src="./assets/app.js?v=1133"></script>
 </body>
 </html>
+
 

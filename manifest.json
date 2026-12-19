@@ -1,14 +1,45 @@
 {
-  "version": "1.13.2",
+  "version": "1.13.3",
   "files": [
-    { "remote": "app/index.html", "local": "app/public/index.html" },
-    { "remote": "app/assets/app.css", "local": "app/public/assets/app.css" },
-    { "remote": "app/assets/app.js", "local": "app/public/assets/app.js" },
-    { "remote": "app/assets/solarlunar.esm.js", "local": "app/public/assets/solarlunar.esm.js" },
-    { "remote": "app/assets/qrcode.js", "local": "app/public/assets/qrcode.js" },
-    { "remote": "app/assets/qrcode_UTF8.js", "local": "app/public/assets/qrcode_UTF8.js" },
-    { "remote": "app/login.html", "local": "app/public/login.html" },
-    { "remote": "boss-schedule.exe", "local": "app/boss-schedule.exe" },
-    { "remote": "launcher.ps1", "local": "launcher.ps1" }
+    {
+      "remote": "app/index.html",
+      "local": "app/public/index.html"
+    },
+    {
+      "remote": "app/assets/app.css",
+      "local": "app/public/assets/app.css"
+    },
+    {
+      "remote": "app/assets/app.js",
+      "local": "app/public/assets/app.js"
+    },
+    {
+      "remote": "app/assets/solarlunar.esm.js",
+      "local": "app/public/assets/solarlunar.esm.js"
+    },
+    {
+      "remote": "app/assets/qrcode.js",
+      "local": "app/public/assets/qrcode.js"
+    },
+    {
+      "remote": "app/assets/qrcode_UTF8.js",
+      "local": "app/public/assets/qrcode_UTF8.js"
+    },
+    {
+      "remote": "app/login.html",
+      "local": "app/public/login.html"
+    },
+    {
+      "remote": "boss-schedule.exe",
+      "local": "app/boss-schedule.exe"
+    },
+    {
+      "remote": "launcher.ps1",
+      "local": "launcher.ps1"
+    },
+    {
+      "remote": "app/logs.html",
+      "local": "app/public/logs.html"
+    }
   ]
 }

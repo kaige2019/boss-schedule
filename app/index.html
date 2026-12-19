@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1132">
+<link rel="stylesheet" href="./assets/app.css?v=1133">
 </head>
 <body>
 
@@ -203,10 +203,10 @@
       <textarea name="note" rows="3" maxlength="1000" placeholder="需要提前准备的材料、接送安排等"></textarea>
     </label>
 
-    <label class="field oper-field">
-      <span>添加人</span>
-      <input name="oper" maxlength="20" placeholder="你的名字，多人共用时会标在日程上">
-    </label>
+    <div class="field oper-field">
+      <span>记录人</span>
+      <b class="oper-who" id="operWho">—</b>
+    </div>
   </div>
 
   <div class="sheet-foot">
@@ -220,7 +220,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1132"></script>
+<script type="module" src="./assets/app.js?v=1133"></script>
 </body>
 </html>
 

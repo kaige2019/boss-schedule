@@ -1917,7 +1917,7 @@ input, select, textarea { font: inherit; color: inherit; }
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(760px, calc(100vw - 48px));
-  height: min(524px, calc(100vh - 96px));
+  height: min(600px, calc(100vh - 96px));
   max-height: none;
   z-index: 46;
   display: flex;
@@ -2021,3 +2021,84 @@ input, select, textarea { font: inherit; color: inherit; }
 .sp-nav-item:not(.on):hover { background: var(--hover) !important; color: var(--text); }
 .sp-nav-item.on svg { color: var(--red); }
 .sp-nav-item:focus { outline: none; }
+/* ───────────── 1.13.0 ─────────────
+   登录 + 账号与密码 */
+
+.sp-field { display: block; margin: 0 6px 10px; }
+.sp-field span { display: block; margin-bottom: 5px; font-size: 12px; color: var(--text2); }
+.sp-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: .5px solid var(--line);
+  border-radius: 9px;
+  background: var(--field, rgba(118, 118, 128, .12));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.sp-field input:focus { outline: none; border-color: var(--red); background: var(--bg); }
+
+.sp-btn {
+  width: calc(100% - 12px);
+  margin: 4px 6px 0;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sp-btn.primary { background: var(--red); color: #fff; font-weight: 600; }
+.sp-btn.primary:hover { filter: brightness(1.06); }
+.sp-btn[disabled] { opacity: .6; cursor: default; }
+
+.sp-tip { min-height: 18px; margin: 8px 6px 0; font-size: 12px; color: var(--red); }
+.sp-tip.ok { color: #1ca050; }
+
+.sp-pane[data-pane="account"] .sp-net-row { padding: 2px 6px 6px; }
+.sp-pane[data-pane="account"] .sp-reset { margin-top: 12px; }
+/* ───── 1.13.1：多用户 + 登录日志 ───── */
+.lg.lg-auth .lg-a { color: #5b5b60; }
+.lg.lg-auth.login .lg-a { color: #0a84ff; }
+.lg.lg-auth.register .lg-a { color: #1ca050; }
+.lg.lg-auth.logout .lg-a { color: #8e8e93; }
+.lg.lg-auth.password .lg-a { color: #b25000; }
+.lg.lg-auth.login_fail .lg-a { color: #d70015; }
+
+.sp-users {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 6px 6px;
+}
+.sp-user {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--hover);
+  font-size: 12px;
+}
+.sp-user.me { background: rgba(10, 132, 255, .10); }
+.sp-user-n { font-weight: 600; }
+.sp-user-m { color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 1.13.1：非选中项一律素色，避免和选中项混淆 */
+.sp-nav-item:not(.on) { background: transparent; color: var(--text2); font-weight: 400; }
+.sp-nav-item.on svg { color: var(--red); }
+.lg.lg-auth { display: flex; align-items: baseline; gap: 8px; }
+.lg.lg-auth .lg-a { grid-row: auto; }
+.lg.lg-auth .lg-m { grid-column: auto; flex: 1 1 auto; min-width: 0; }
+
+/* 1.13.3：记录人只读展示（添加人 = 登录账号） */
+.field .oper-who {
+  background: var(--field);
+  border-radius: 11px;
+  padding: 7px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
