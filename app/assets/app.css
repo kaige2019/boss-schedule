@@ -2102,3 +2102,17 @@ input, select, textarea { font: inherit; color: inherit; }
   font-weight: 600;
   color: var(--text2);
 }
+
+/* 1.13.4：右栏选中的那一天高亮，点日历后一眼能看到那天的日程 */
+.pgroup.pick .pdate { color: var(--text); }
+.pgroup.pick .pdate::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  vertical-align: 1px;
+}
+.pgroup.pick { background: var(--hover2, rgba(0,0,0,.04)); border-radius: 10px; }

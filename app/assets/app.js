@@ -332,7 +332,11 @@ function rangeOf(view, cursor) {
 }
 
 async function loadEvents() {
-  const [from, to] = rangeOf(S.view, S.cursor);
+  // 右栏「全部日程」始终看整月，所以取数范围 = 当前视图范围 ∪ 本月网格范围
+  const [vFrom, vTo] = rangeOf(S.view, S.cursor);
+  const [mFrom, mTo] = rangeOf("month", S.cursor);
+  const from = new Date(Math.min(vFrom.getTime(), mFrom.getTime()));
+  const to = new Date(Math.max(vTo.getTime(), mTo.getTime()));
   S.loading = true;
   try {
     S.events = await api(
@@ -391,7 +395,13 @@ function renderPanel() {
       : `<button type="button" class="al-add" data-add="${todayKey}">＋ 添加今天日程</button>`;
   }
 
+  // 「全部日程」固定按本月整月来列，切到日/周视图也不会只剩一天
+  const [mFrom, mTo] = rangeOf("month", S.cursor);
   const list = visibleEvents()
+    .filter((e) => {
+      const t = new Date(e.start_at).getTime();
+      return t >= mFrom.getTime() && t < mTo.getTime();
+    })
     .slice()
     .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
 
@@ -402,6 +412,13 @@ function renderPanel() {
   const keys = [...byDay.keys()].sort();
   const today = new Date();
 
+  // 月视图里点中的这天即使没有日程也列出来，写「这天没有安排」，不然点了像什么都没了
+  const selKey = ymd(S.selected);
+  if (S.view === "month" && !keys.includes(selKey)) {
+    keys.push(selKey);
+    keys.sort();
+  }
+
   if (!keys.length) {
     box.innerHTML = `<p class="empty" style="padding:28px 0">这段时间没有安排</p>`;
     return;
@@ -411,8 +428,8 @@ function renderPanel() {
       const d = parseDate(key);
       const li = lunarInfo(d);
       const isToday = sameDay(d, today);
-      const rows = byDay
-        .get(key)
+      const dayEvents = byDay.get(key) || [];
+      const rows = dayEvents
         .map((e) => {
           const c = (CATS[e.category] || CATS.other).c;
           const time = e.all_day ? "全天" : hm(new Date(e.start_at));
@@ -425,12 +442,12 @@ function renderPanel() {
           </button>`;
         })
         .join("");
-      return `<div class="pgroup${isToday ? " today" : ""}">
+      return `<div class="pgroup${isToday ? " today" : ""}${sameDay(d, S.selected) ? " pick" : ""}" data-day="${key}">
         <button type="button" class="pdate" data-pick="${key}">
           ${d.getMonth() + 1}月${d.getDate()}日 周${WEEKDAY[(d.getDay() + 6) % 7].slice(1)}
           <em>${esc(li ? li.cell : "")}</em>${isToday ? `<i class="pn-today">今天</i>` : ""}
         </button>
-        ${rows}
+        ${rows || `<p class="empty" style="padding:6px 2px;font-size:12px">这天没有安排</p>`}
       </div>`;
     })
     .join("");
@@ -1779,7 +1796,11 @@ function bind() {
         } else {
           $$(".day.sel").forEach((x) => x.classList.remove("sel"));
           cell.classList.add("sel");
+          // 选中哪天就把右栏切到「全部日程」并滚到那天，别让人以为日程没了
+          S.panelTab = sameDay(S.selected, new Date()) ? S.panelTab : "all";
           renderPanel();
+          const grp = document.querySelector(`.pgroup[data-day="${cell.dataset.date}"]`);
+          if (grp) grp.scrollIntoView({ block: "nearest", behavior: "smooth" });
         }
       }
     }
