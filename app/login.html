@@ -119,6 +119,18 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
   }
   .card [hidden] { display: none !important; }
+  .rm {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    margin: 2px 0 14px;
+    font-size: 12.5px;
+    color: var(--text2);
+    cursor: pointer;
+    user-select: none;
+  }
+  .rm input { width: 15px; height: 15px; margin: 0; accent-color: var(--red, #d33); cursor: pointer; }
+  .rm em { font-style: normal; font-size: 11px; color: var(--text3); margin-left: auto; }
 
   .msg {
     min-height: 20px;
@@ -164,6 +176,12 @@
     <input id="password2" type="password" autocomplete="new-password">
   </label>
 
+  <label class="rm" id="rmField">
+    <input type="checkbox" id="remember">
+    <span>记住密码</span>
+    <em>本机浏览器保存，公用电脑别勾</em>
+  </label>
+
   <button type="submit" id="submitBtn">登录</button>
   <div class="msg" id="msg" role="alert"></div>
 
@@ -184,6 +202,29 @@
   var pw2Field = document.getElementById("pw2Field");
   var footLogin = document.getElementById("footLogin");
   var footRegister = document.getElementById("footRegister");
+  var rmField = document.getElementById("rmField");
+  var rmBox = document.getElementById("remember");
+  var RM_KEY = "bs.remember";
+  var uInput = document.getElementById("username");
+  var pInput = document.getElementById("password");
+
+  // 读回上次记住的账号密码
+  try {
+    var saved = JSON.parse(localStorage.getItem(RM_KEY) || "null");
+    if (saved && saved.u) {
+      uInput.value = saved.u;
+      pInput.value = saved.p || "";
+      rmBox.checked = !!saved.p;
+    }
+  } catch (_) {}
+
+  function rmSave(u, p) {
+    try {
+      if (rmBox.checked) localStorage.setItem(RM_KEY, JSON.stringify({ u: u, p: p }));
+      else localStorage.removeItem(RM_KEY);
+    } catch (_) {}
+  }
+
 
   document.querySelectorAll("#modeSeg button").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -193,6 +234,7 @@
       });
       var reg = mode === "register";
       pw2Field.hidden = !reg;
+      rmField.hidden = reg;
       footLogin.hidden = reg;
       footRegister.hidden = !reg;
       btn.textContent = reg ? "注册并登录" : "登录";
@@ -237,6 +279,7 @@
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {
           if (res.ok) {
+            if (!reg) rmSave(username, password);
             var next = new URLSearchParams(location.search).get("next");
             location.replace(next && next.charAt(0) === "/" ? next : "/");
             return;

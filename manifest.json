@@ -1,5 +1,5 @@
 {
-  "version": "1.13.1",
+  "version": "1.13.2",
   "files": [
     { "remote": "app/index.html", "local": "app/public/index.html" },
     { "remote": "app/assets/app.css", "local": "app/public/assets/app.css" },
