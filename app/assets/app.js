@@ -1976,6 +1976,14 @@ async function boot() {
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) checkUpcoming();
     });
+    // 别人在自己电脑或手机上加了日程，这边每分钟自动同步一次，不用手动刷新页面
+    setInterval(async () => {
+      if (!document.getElementById("sheet").hidden || S.editing) return; // 正在编辑不打断
+      try {
+        await loadEvents();
+        render();
+      } catch (_) { /* 网络抖动忽略 */ }
+    }, 60 * 1000);
     // 用户第一次点击时申请一次系统通知权限（弹窗在后台也能提醒）
     document.addEventListener(
       "click",
