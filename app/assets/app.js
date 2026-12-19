@@ -260,6 +260,22 @@ async function buildHeaders(force = false) {
   return headers;
 }
 
+/* 连不上服务时顶部挂一条提示，别让人以为日程被删了 */
+function netTip(bad, msg) {
+  let el = document.getElementById("netTip");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "netTip";
+    el.style.cssText =
+      "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;display:none;" +
+      "padding:7px 14px;border-radius:9px;font-size:13px;line-height:1.4;" +
+      "background:rgba(255,149,0,.14);color:#8a5a00;border:1px solid rgba(255,149,0,.4)";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg || "与本地服务的连接中断了，正在重试…";
+  el.style.display = bad ? "block" : "none";
+}
+
 async function api(path, options = {}) {
   const send = async (force) =>
     fetch(path, {
@@ -268,7 +284,14 @@ async function api(path, options = {}) {
       headers: await buildHeaders(force),
     });
 
-  let res = await send(false);
+  let res;
+  try {
+    res = await send(false);
+  } catch (err) {
+    netTip(true);
+    throw new Error("连不上本地服务（可能正在重启），稍后自动恢复");
+  }
+  netTip(false);
   if (res.status === 401 && S.hosted) res = await send(true); // 令牌过期重取一次
   if (res.status === 401 && !S.hosted) {
     // 本地版：没登录 / 会话过期，回登录页
@@ -337,16 +360,23 @@ async function loadEvents() {
   const [mFrom, mTo] = rangeOf("month", S.cursor);
   const from = new Date(Math.min(vFrom.getTime(), mFrom.getTime()));
   const to = new Date(Math.max(vTo.getTime(), mTo.getTime()));
+  // 并发保护：翻月/切视图/自动同步可能同时在取数，只认最后发出的那次结果，
+  // 否则先发后到的空结果会把整块日程清空（表现为「点一下日历日程全不见了」）
+  const seq = (S._loadSeq = (S._loadSeq || 0) + 1);
   S.loading = true;
   try {
-    S.events = await api(
+    const data = await api(
       `/api/schedules?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=1200`
     );
+    if (seq !== S._loadSeq) return;
+    S.events = Array.isArray(data) ? data : [];
+    S.loaded = true;
   } catch (err) {
-    toast(err.message || "读取日程失败");
-    S.events = [];
+    if (seq !== S._loadSeq) return;
+    if (!S.loaded) S.events = []; // 从没成功过才清空；有旧数据就先留着，别让界面变空白
+    toast(err.message || "读取日程失败，稍后自动重试");
   } finally {
-    S.loading = false;
+    if (seq === S._loadSeq) S.loading = false;
   }
 }
 
@@ -377,7 +407,7 @@ function renderPanel() {
         return pa - pb || new Date(a.start_at) - new Date(b.start_at);
       });
     const cnt = $("#todayCount");
-    if (cnt) cnt.textContent = todayList.length ? `${todayList.length} 项` : "";
+    if (cnt) cnt.textContent = todayList.length ? `${todayList.length} 项` : "0 项";
     todayBox.innerHTML = todayList.length
       ? todayList
           .map((e) => {
@@ -405,7 +435,7 @@ function renderPanel() {
     .slice()
     .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
 
-  $("#arpCount").textContent = list.length ? `${list.length} 项` : "";
+  $("#arpCount").textContent = list.length ? `${list.length} 项` : "本月暂无";
   renderLogs();
 
   const byDay = eventsByDay(list);

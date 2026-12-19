@@ -632,6 +632,9 @@ input, select, textarea { font: inherit; color: inherit; }
   overflow: hidden;
 }
 .ev:hover { background: var(--tint2); }
+/* 日程条：浅底深字，保证在白格子上一眼能读 */
+.ev { color: color-mix(in srgb, var(--c) 82%, #000); }
+.ev .n { font-weight: 500; }
 .ev .dot {
   width: 5px;
   height: 5px;
@@ -640,7 +643,27 @@ input, select, textarea { font: inherit; color: inherit; }
   background: var(--c);
 }
 .ev .t { flex: none; font-variant-numeric: tabular-nums; opacity: .85; }
-.ev .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev .n {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 桌面宽度下标题另起一行，最多两行，不再被截成「09:00 与供应商洽谈 …」 */
+@media (min-width: 761px) {
+  .ev { flex-wrap: wrap; row-gap: 1px; align-items: flex-start; }
+  .ev .dot { margin-top: calc(var(--fs-ev) * .52); }
+  .ev .n {
+    flex: 1 1 100%;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    padding-left: 9px;
+  }
+}
 .ev.done .n { text-decoration: line-through; opacity: .6; }
 .ev.canceled .n { text-decoration: line-through; opacity: .45; }
 
@@ -1536,8 +1559,8 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 /* ═════════════ 1.12.0 新增 ═════════════ */
 
-/* 过期日程：变灰 */
-.ev.past,
+/* 过期日程：淡一点，但仍能看清（原来整体灰到 42%，月视图里几乎读不出来） */
+.ev.past { opacity: .78; }
 .prow.past,
 .lrow.past,
 .ag-row.past,
