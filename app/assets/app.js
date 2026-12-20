@@ -1266,6 +1266,9 @@ function openSheet(event, defaults = {}) {
 
   $("#sheetTitle").textContent = event ? "编辑日程" : "新日程";
   $("#deleteBtn").hidden = !event;
+  // 底部主按钮：新建叫「添加」，编辑叫「保存」，一按就明白
+  const saveBtn = $("#saveBtn");
+  if (saveBtn) saveBtn.textContent = event ? "保存" : "添加";
 
   // 添加人：编辑时只读显示原记录人；新建时本地模式可自己填，DooTask 模式自动取登录账号
   const operField = el.oper ? el.oper.closest(".oper-field") : null;
@@ -1584,7 +1587,13 @@ function bind() {
     const btn = ev.target.closest("button[data-view]");
     if (!btn) return;
     S.view = btn.dataset.view;
-    if (S.view === "week") S.cursor = startOfWeek(S.cursor);
+    // 日/周视图要停在你选中的那天：之前从周视图切日视图会沿用周一，
+    // 19 日的日程就"消失"在 14 日那天的空白时间轴里
+    const base = startOfDay(S.selected || new Date());
+    if (S.view === "week") S.cursor = startOfWeek(base);
+    else if (S.view === "day") S.cursor = base;
+    else S.cursor = base;
+    if (S.view === "day" || S.view === "week") S.selected = base;
     refresh();
   });
 
@@ -1605,6 +1614,8 @@ function bind() {
     if (S.view === "month" || S.view === "list") S.cursor = addMonths(S.cursor, dir);
     else if (S.view === "week") S.cursor = addDays(S.cursor, dir * 7);
     else S.cursor = addDays(S.cursor, dir);
+    // 翻动后把"选中那天"一起带走，右栏与新建默认日期才不会跟可视区域脱节
+    if (S.view === "day" || S.view === "week") S.selected = startOfDay(S.cursor);
     refresh();
   }
 
@@ -1877,6 +1888,7 @@ function bind() {
 
   sheet.addEventListener("submit", save);
   $("#cancelBtn").addEventListener("click", closeSheet);
+  $("#cancelBtn2").addEventListener("click", closeSheet);
   $("#deleteBtn").addEventListener("click", removeEvent);
   $("#scrim").addEventListener("click", () => {
     if (!sheet.hidden) closeSheet();

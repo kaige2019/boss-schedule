@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1139">
+<link rel="stylesheet" href="./assets/app.css?v=1140">
 </head>
 <body>
 
@@ -140,9 +140,8 @@
 
 <form class="sheet" id="sheet" hidden novalidate>
   <div class="sheet-head">
-    <button class="link" type="button" id="cancelBtn">取消</button>
     <h2 id="sheetTitle">新日程</h2>
-    <button class="link strong" type="submit">完成</button>
+    <button class="x" type="button" id="cancelBtn" aria-label="关闭">×</button>
   </div>
 
   <div class="sheet-body">
@@ -210,9 +209,11 @@
   </div>
 
   <div class="sheet-foot">
-    <button class="danger" type="button" id="deleteBtn" hidden>删除日程</button>
+    <button class="btn danger-ghost" type="button" id="deleteBtn" hidden>删除</button>
     <div class="grow"></div>
     <span class="hint" id="sheetHint"></span>
+    <button class="btn ghost" type="button" id="cancelBtn2">取消</button>
+    <button class="btn primary" type="submit" id="saveBtn">添加</button>
   </div>
 </form>
 
@@ -220,7 +221,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1139"></script>
+<script type="module" src="./assets/app.js?v=1140"></script>
 </body>
 </html>
 
