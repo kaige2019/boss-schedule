@@ -2764,3 +2764,69 @@ html[data-theme="dark"][data-accent="graphite"] { --brand:#6a6a74; --brand-deep:
 html.accent-swap *,
 html.accent-swap *::before,
 html.accent-swap *::after { transition: none !important; }
+/* ───────────── 1.16.0：跨天 / 重复 / 导出菜单 / 到点提醒 ───────────── */
+
+/* 结束时间早于开始时间时，在时间后面标一个「次日」 */
+.cross-day {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--text2);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.cross-day[hidden] { display: none; }
+
+/* 导出菜单：Excel / .ics */
+.export-menu {
+  position: fixed;
+  z-index: 62;
+  width: 234px;
+  padding: 5px;
+}
+.export-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.export-menu button span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text3);
+}
+.export-menu button:hover { background: var(--hover); }
+
+/* 到点提醒（webhook） */
+.sp-pane[data-pane="push"] .sp-row { padding: 6px; }
+.sp-num {
+  width: 64px;
+  height: 30px;
+  padding: 0 8px;
+  text-align: center;
+  border: .5px solid var(--line);
+  border-radius: 8px;
+  background: var(--field, rgba(118, 118, 128, .12));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.sp-num:focus { outline: none; border-color: var(--red); background: var(--bg); }
+.sp-unit { font-size: 12.5px; color: var(--text2); }
+.sp-actions { display: flex; gap: 8px; margin: 12px 6px 0; }
+.sp-actions .sp-btn { width: auto; flex: 1; margin: 0; }
+.sp-tip.bad { color: var(--red); }
+/* 到点提醒面板的行标签比主题色面板长，单独放宽一点，避免「开启推送」折行 */
+.sp-pane[data-pane="push"] .sp-name { width: 62px; }

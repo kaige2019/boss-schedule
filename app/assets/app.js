@@ -1274,6 +1274,10 @@ function openSheet(event, defaults = {}) {
         place: event.place,
         attendees: event.attendees,
         note: event.note,
+        recurrence: event.recurrence || "",
+        recurrence_until: event.recurrence_until
+          ? ymd(new Date(event.recurrence_until))
+          : "",
       }
     : {
         title: "",
@@ -1287,6 +1291,8 @@ function openSheet(event, defaults = {}) {
         place: "",
         attendees: "",
         note: "",
+        recurrence: "",
+        recurrence_until: "",
       };
 
   el.title.value = target.title || "";
@@ -1298,6 +1304,9 @@ function openSheet(event, defaults = {}) {
   el.place.value = target.place || "";
   el.attendees.value = target.attendees || "";
   el.note.value = target.note || "";
+  if (el.recurrence) el.recurrence.value = target.recurrence || "";
+  if (el.recurrence_until) el.recurrence_until.value = target.recurrence_until || "";
+  syncRecField();
 
   S.formCat = target.category || "meeting";
   S.formPri = target.priority || "normal";
@@ -1306,6 +1315,9 @@ function openSheet(event, defaults = {}) {
 
   $("#sheetTitle").textContent = event ? "编辑日程" : "新日程";
   $("#deleteBtn").hidden = !event;
+  const dsb = $("#deleteSeriesBtn");
+  if (dsb) dsb.hidden = !(event && event.series_id);
+  updateCrossDay();
   // 底部主按钮：新建叫「添加」，编辑叫「保存」，一按就明白
   const saveBtn = $("#saveBtn");
   if (saveBtn) saveBtn.textContent = event ? "保存" : "添加";
@@ -1330,7 +1342,37 @@ function openSheet(event, defaults = {}) {
 function closeSheet() {
   sheet.hidden = true;
   $("#scrim").hidden = true;
+  // 1.15.4：顺手把重叠提示收起，否则下次打开校验没通过时会露出上一条的旧提示
+  const tip = $("#sheetConflict");
+  if (tip) tip.hidden = true;
+  const cd = $("#crossDay");
+  if (cd) cd.hidden = true;
   S.editing = null;
+}
+
+// 选了重复才显示「重复到」，默认给三个月后
+function syncRecField() {
+  const sel = $("#recSel");
+  const box = $("#recUntilField");
+  const until = $("#recUntil");
+  if (!sel || !box) return;
+  const on = sel.value !== "";
+  box.hidden = !on;
+  if (on && until && !until.value) {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 3);
+    until.value = ymd(d);
+  }
+}
+
+// 结束时间早于开始时间时，在时间后面标「次日」
+function updateCrossDay() {
+  const badge = $("#crossDay");
+  if (!badge) return;
+  const s = el.start.value;
+  const e = el.end.value;
+  if (!s || !e) { badge.hidden = true; return; }
+  badge.hidden = !(e <= s);
 }
 
 function collect() {
@@ -1352,10 +1394,15 @@ function collect() {
     if (el.end.value) {
       const [eh, em] = el.end.value.split(":").map(Number);
       endAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), eh || 0, em || 0, 0);
-      if (endAt <= startAt) throw new Error("结束时间需要晚于开始时间");
+      // 1.16.0：结束时间早于开始时间 = 跨到第二天（23:00 → 01:00 这种）
+      if (endAt.getTime() === startAt.getTime()) throw new Error("结束时间不能和开始时间一样");
+      if (endAt < startAt) {
+        endAt = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, eh || 0, em || 0, 0);
+      }
     }
   }
 
+  const rec = el.recurrence ? el.recurrence.value : "";
   return {
     title: el.title.value.trim(),
     boss_id: (S.editing && S.editing.boss_id) || defaultBossId(),
@@ -1368,6 +1415,10 @@ function collect() {
     place: el.place.value.trim(),
     attendees: el.attendees.value.trim(),
     note: el.note.value.trim(),
+    recurrence: rec,
+    recurrence_until: rec && el.recurrence_until && el.recurrence_until.value
+      ? new Date(el.recurrence_until.value + "T23:59:00").toISOString()
+      : "",
     created_by: operName() || "",
     actor: operName() || "",
   };
@@ -1451,6 +1502,26 @@ async function removeEvent() {
 
 /* ───────────── 导出 / 复制 ───────────── */
 
+async function exportXlsx() {
+  const [from, to] = rangeOf(S.view === "list" ? "month" : S.view, S.cursor);
+  const url = `/api/export.xlsx?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(
+    to.toISOString()
+  )}`;
+  try {
+    const res = await fetch(url, { credentials: "same-origin" });
+    if (!res.ok) throw new Error("导出失败");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `老板日程-${S.cursor.getFullYear()}-${pad(S.cursor.getMonth() + 1)}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("已导出 Excel");
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
 async function exportIcs() {
   const [from, to] = rangeOf(S.view === "list" ? "month" : S.view, S.cursor);
   const url = `/api/export.ics?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(
@@ -1468,6 +1539,118 @@ async function exportIcs() {
     toast("已导出 .ics");
   } catch (err) {
     toast(err.message);
+  }
+}
+
+async function removeSeries() {
+  if (!S.editing || !S.editing.series_id) return;
+  if (!window.confirm("删除这个重复日程的全部日期？已过去的不受影响。")) return;
+  try {
+    await api(`/api/schedules/${S.editing.id}?series=1`, {
+      method: "DELETE",
+      body: JSON.stringify({ actor: ensureActor() }),
+    });
+    toast("整个系列已删除");
+    closeSheet();
+    await refresh();
+    await loadLogs();
+    renderLogs();
+  } catch (err) {
+    toast(err.message || "删除失败");
+  }
+}
+
+/* 导出菜单：点「导出」先选 Excel 还是 .ics */
+function bindExportMenu() {
+  const btn = $("#exportBtn");
+  const menu = $("#exportMenu");
+  if (!btn || !menu) return;
+  const place = () => {
+    const r = btn.getBoundingClientRect();
+    menu.style.top = `${Math.round(r.bottom + 6)}px`;
+    menu.style.right = `${Math.max(10, Math.round(window.innerWidth - r.right))}px`;
+  };
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    if (!menu.hidden) {
+      menu.hidden = true;
+      return;
+    }
+    place();
+    menu.hidden = false;
+  });
+  menu.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-export]");
+    if (!b) return;
+    menu.hidden = true;
+    if (b.dataset.export === "xlsx") exportXlsx();
+    else exportIcs();
+  });
+  document.addEventListener("click", (ev) => {
+    if (!menu.hidden && !menu.contains(ev.target)) menu.hidden = true;
+  });
+  window.addEventListener("resize", () => {
+    if (!menu.hidden) place();
+  });
+}
+
+/* ───────────── 到点提醒（webhook） ───────────── */
+
+async function loadPush() {
+  const url = $("#pushUrl");
+  if (!url) return;
+  try {
+    const r = await api("/api/settings/push");
+    url.value = r.url || "";
+    $("#pushAhead").value = r.ahead || 15;
+    $("#pushOn").checked = Boolean(r.enabled);
+  } catch (_) {
+    /* 老版本后端没有这个接口，静默跳过 */
+  }
+}
+
+function pushMsg(text, bad) {
+  const m = $("#pushMsg");
+  if (!m) return;
+  m.textContent = text || "";
+  m.classList.toggle("bad", Boolean(bad));
+}
+
+async function savePush() {
+  const btn = $("#pushSave");
+  if (btn) btn.disabled = true;
+  try {
+    const body = {
+      url: $("#pushUrl").value.trim(),
+      ahead: Number($("#pushAhead").value) || 15,
+      enabled: $("#pushOn").checked,
+    };
+    if (body.enabled && !body.url) throw new Error("开推送前先填 webhook 地址");
+    await api("/api/settings/push", { method: "POST", body: JSON.stringify(body) });
+    pushMsg("已保存" + (body.enabled ? "，到点会推送到手机" : "（推送关闭）"));
+    toast("设置已保存");
+  } catch (err) {
+    pushMsg(err.message || "保存失败", true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function testPush() {
+  const btn = $("#pushTest");
+  if (btn) btn.disabled = true;
+  pushMsg("正在发送…");
+  try {
+    const r = await api("/api/settings/push/test", {
+      method: "POST",
+      body: JSON.stringify({ url: $("#pushUrl").value.trim() }),
+    });
+    if (r.ok) pushMsg("发送成功，看看手机上有没有收到");
+    else pushMsg("没发出去：" + (r.detail || "地址可能不对"), true);
+  } catch (err) {
+    pushMsg(err.message || "发送失败", true);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -1679,7 +1862,7 @@ function closeSetPanel() {
 
 /* 设置弹窗左栏：日历显示 / 手机与局域网 / 操作记录 */
 function applySetPane(name) {
-  const pane = ["display", "net", "logs", "account"].includes(name) ? name : "display";
+  const pane = ["display", "net", "push", "logs", "account"].includes(name) ? name : "display";
   S.setPane = pane;
   $$(".sp-nav-item").forEach((el) => {
     const on = el.dataset.pane === pane;
@@ -1767,8 +1950,16 @@ function bind() {
     }, 160);
   });
 
-  $("#exportBtn").addEventListener("click", exportIcs);
-
+  bindExportMenu();
+  const pushSaveBtn = $("#pushSave");
+  if (pushSaveBtn) pushSaveBtn.addEventListener("click", savePush);
+  const pushTestBtn = $("#pushTest");
+  if (pushTestBtn) pushTestBtn.addEventListener("click", testPush);
+  const pushUrlInput = $("#pushUrl");
+  if (pushUrlInput) {
+    pushUrlInput.addEventListener("input", () => pushMsg(""));
+    loadPush();
+  }
   const arpAdd = $("#arpAdd");
   if (arpAdd) arpAdd.addEventListener("click", () => openSheet(null, { date: ymd(new Date()) }));
 
@@ -2020,6 +2211,12 @@ function bind() {
   $("#cancelBtn").addEventListener("click", closeSheet);
   $("#cancelBtn2").addEventListener("click", closeSheet);
   $("#deleteBtn").addEventListener("click", removeEvent);
+  const dsBtn = $("#deleteSeriesBtn");
+  if (dsBtn) dsBtn.addEventListener("click", removeSeries);
+  const recSel = $("#recSel");
+  if (recSel) recSel.addEventListener("change", syncRecField);
+  el.start.addEventListener("change", updateCrossDay);
+  el.end.addEventListener("change", updateCrossDay);
   $("#scrim").addEventListener("click", () => {
     if (!sheet.hidden) closeSheet();
   });
