@@ -9,12 +9,13 @@ const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const DAY_MS = 86400000;
 const HOUR_PX = 44;
 
+/* 类别色：取沉一档的色相，跟灰白界面放在一起不刺眼，白底上也认得出 */
 const CATS = {
-  meeting: { n: "会议", c: "#0a84ff" },
-  travel: { n: "出行", c: "#ff9f0a" },
-  reception: { n: "接待", c: "#ff375f" },
-  personal: { n: "私事", c: "#bf5af2" },
-  other: { n: "其他", c: "#8e8e93" },
+  meeting: { n: "会议", c: "#3c6e9e" },
+  travel: { n: "出行", c: "#b07a2e" },
+  reception: { n: "接待", c: "#b0574a" },
+  personal: { n: "私事", c: "#5f7d6c" },
+  other: { n: "其他", c: "#8a8a92" },
 };
 const PRI = { high: "重要", normal: "普通", low: "次要" };
 const STATUS = { pending: "待确认", confirmed: "已确认", done: "已完成", canceled: "已取消" };
@@ -1322,6 +1323,7 @@ function openSheet(event, defaults = {}) {
 
   $("#scrim").hidden = false;
   sheet.hidden = false;
+  updateConflict();
   setTimeout(() => el.title.focus(), 30);
 }
 
@@ -1570,8 +1572,86 @@ function initStyle() {
   applyStyle(false);
 }
 
-function openSetPanel() {
-  const panel = $("#setPanel");
+/* ───────────── 主题色板（1.15.0）：只换强调色 ───────────── */
+
+const ACCENTS = [
+  { k: "crimson", n: "绯红", c: "#d93b32" },
+  { k: "navy", n: "藏青", c: "#2f5580" },
+  { k: "pine", n: "松绿", c: "#2f6b52" },
+  { k: "clay", n: "赭石", c: "#9a5a34" },
+  { k: "slate", n: "石板", c: "#3f5b6b" },
+  { k: "graphite", n: "石墨", c: "#35353c" },
+];
+
+function applyAccent(key, persist) {
+  const hit = ACCENTS.some((a) => a.k === key) ? key : "crimson";
+  document.documentElement.dataset.accent = hit;
+  const box = $("#swatches");
+  if (box) {
+    $$(".swatch", box).forEach((b) =>
+      b.setAttribute("aria-checked", b.dataset.k === hit ? "true" : "false")
+    );
+  }
+  if (persist) {
+    try {
+      localStorage.setItem("bs_accent", hit);
+    } catch (_) { /* 隐私模式忽略 */ }
+  }
+}
+
+function initAccent() {
+  const box = $("#swatches");
+  if (box) {
+    box.innerHTML = ACCENTS.map(
+      (a) =>
+        `<button type="button" class="swatch" data-k="${a.k}" style="--sw:${a.c}" title="${a.n}" aria-label="${a.n}" role="radio" aria-checked="false"></button>`
+    ).join("");
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest(".swatch");
+      if (b) applyAccent(b.dataset.k, true);
+    });
+  }
+  let saved = "crimson";
+  try {
+    saved = localStorage.getItem("bs_accent") || "crimson";
+  } catch (_) { saved = "crimson"; }
+  applyAccent(saved, false);
+}
+
+/* ───────────── 时间重叠提示（1.15.0）：只提示，不拦保存 ───────────── */
+
+function conflictOf(payload) {
+  const s = new Date(payload.start_at).getTime();
+  const e = payload.end_at ? new Date(payload.end_at).getTime() : s + 3600000;
+  const hit = (S.events || []).find((x) => {
+    if (S.editing && x.id === S.editing.id) return false;
+    if (x.status === "canceled") return false;
+    const xs = new Date(x.start_at).getTime();
+    const xe = x.end_at ? new Date(x.end_at).getTime() : xs + 3600000;
+    return xs < e && s < xe;
+  });
+  return hit || null;
+}
+
+function updateConflict() {
+  const node = $("#sheetConflict");
+  if (!node) return;
+  if (sheet.hidden) { node.hidden = true; return; }
+  let payload = null;
+  try {
+    payload = collect();
+  } catch (_) {
+    node.hidden = true;
+    return;
+  }
+  const hit = conflictOf(payload);
+  if (!hit) { node.hidden = true; return; }
+  const when = hit.all_day ? "全天" : hm(new Date(hit.start_at));
+  node.innerHTML = `<i aria-hidden="true">⚠</i><span>与 <b>${when} ${esc(hit.title)}</b> 时间重叠</span>`;
+  node.hidden = false;
+}
+
+function openSetPanel() {  const panel = $("#setPanel");
   if (!panel) return;
   panel.hidden = false;
   applySetPane(S.setPane);
@@ -1926,6 +2006,9 @@ function bind() {
   });
 
   sheet.addEventListener("submit", save);
+  // 时间/标题一变就重算重叠，提示跟着走
+  sheet.addEventListener("input", updateConflict);
+  sheet.addEventListener("change", updateConflict);
   $("#cancelBtn").addEventListener("click", closeSheet);
   $("#cancelBtn2").addEventListener("click", closeSheet);
   $("#deleteBtn").addEventListener("click", removeEvent);
@@ -2057,6 +2140,7 @@ async function boot() {
   applyTheme();
   startClock();
   initStyle();
+  initAccent();
   bind();
   $("#board").innerHTML = `<p class="empty">加载中…</p>`;
   await bootIdentity();

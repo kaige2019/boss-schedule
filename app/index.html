@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1150">
+<link rel="stylesheet" href="./assets/app.css?v=1152">
 </head>
 <body>
 
@@ -73,6 +73,10 @@
     </nav>
     <div class="sp-content">
       <section class="sp-pane on" data-pane="display">
+        <div class="sp-row sp-theme">
+          <span class="sp-name">主题</span>
+          <div class="swatches" id="swatches" role="radiogroup" aria-label="主题色"></div>
+        </div>
         <div class="sp-row">
           <span class="sp-name">时钟</span>
           <div class="sp-step">
@@ -208,6 +212,8 @@
     </div>
   </div>
 
+  <p class="conflict-tip" id="sheetConflict" hidden></p>
+
   <div class="sheet-foot">
     <button class="btn danger-ghost" type="button" id="deleteBtn" hidden>删除</button>
     <div class="grow"></div>
@@ -221,7 +227,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1150"></script>
+<script type="module" src="./assets/app.js?v=1152"></script>
 </body>
 </html>
 

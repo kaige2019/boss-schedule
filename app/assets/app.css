@@ -2371,9 +2371,9 @@ textarea:focus-visible {
     gap: 10px;
     border-radius: 16px;
     background:
-      radial-gradient(130% 180% at -8% -40%, #f0604f 0%, #e3493c 40%, #d1362c 74%, #c02a22 100%);
+      radial-gradient(130% 180% at -8% -40%, var(--brand-hi) 0%, var(--brand-mid) 40%, var(--brand-far) 74%, var(--brand-deep) 100%);
     box-shadow:
-      0 12px 28px -16px rgba(176, 42, 34, .6),
+      0 12px 28px -16px rgba(176, 42, 34, .34),
       inset 0 1px 0 rgba(255, 255, 255, .22),
       inset 0 -1px 0 rgba(120, 16, 12, .16);
   }
@@ -2652,3 +2652,94 @@ textarea:focus-visible {
     .alm { padding: 20px 20px 16px; }
   }
 }
+
+/* ═════════════════ 1.15.0 主题色板与配色校正 ═════════════════
+   1) 强调色全部抽成变量，换来 6 套可切换主题：只换色，不动结构
+   2) 月视图日程条从「浅色块 + 同色字」改成「白底细条 + 深字 + 左侧 2px 色线」，
+      颜色只用来区分类别，不再整条铺满 */
+
+:root {
+  --brand-hi: #f0604f;
+  --brand-mid: #e3493c;
+  --brand-far: #d1362c;
+  --warn: #96620f;
+  --warn-bg: #fdf8ec;
+  --warn-line: #f0e0bd;
+}
+
+html[data-accent="crimson"] { --brand: #d93b32; --brand-deep: #bd2a20; --brand-hi: #f0604f; --brand-mid: #e3493c; --brand-far: #d1362c; --red: #e33a30; }
+html[data-accent="navy"]     { --brand: #2f5580; --brand-deep: #234263; --brand-hi: #5d82ab; --brand-mid: #41689a; --brand-far: #35598a; --red: #3a659c; }
+html[data-accent="pine"]     { --brand: #2f6b52; --brand-deep: #245440; --brand-hi: #5c9479; --brand-mid: #3f7d61; --brand-far: #337056; --red: #2f7f60; }
+html[data-accent="clay"]     { --brand: #9a5a34; --brand-deep: #7c4526; --brand-hi: #c08a61; --brand-mid: #ac6c43; --brand-far: #a0603a; --red: #b3673c; }
+html[data-accent="slate"]    { --brand: #3f5b6b; --brand-deep: #2f4653; --brand-hi: #6a8b9c; --brand-mid: #4d6d7d; --brand-far: #456471; --red: #4b7285; }
+html[data-accent="graphite"] { --brand: #35353c; --brand-deep: #232329; --brand-hi: #5d5d66; --brand-mid: #47474f; --brand-far: #3d3d45; --red: #4b4b54; }
+
+/* ── 事件条：极淡底色 + 左侧色线 + 深色字 ── */
+.ev {
+  background: color-mix(in srgb, var(--c) 4%, #fff);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 2px 6px;
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px rgba(16, 16, 22, .045);
+  transition: background .14s var(--ease-out), transform .12s var(--ease-out), box-shadow .14s;
+}
+.ev .t { color: var(--text2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ev .n { color: var(--text); }
+/* 左侧已经有色线，圆点是重复信息 */
+.ev .dot { display: none; }
+.ev:hover {
+  background: color-mix(in srgb, var(--c) 9%, #fff);
+  transform: translateY(-1px);
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent), 0 4px 10px -6px rgba(16, 16, 22, .3);
+}
+.ev.past { opacity: .72; }
+/* 今天落在周末时，周末的红色字会盖掉圆里的白字，这里补回来 */
+.day.today .num,
+.day.today.weekend .num,
+.day.today.sel .num,
+.day.today.weekend.sel .num {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 7px -1px color-mix(in srgb, var(--brand) 42%, transparent);
+}
+html[data-theme="dark"] .ev {
+  background: #26262a;
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+html[data-theme="dark"] .ev .n { color: #f2f2f7; }
+html[data-theme="dark"] .ev:hover { background: #2e2e33; }
+
+/* ── 设置里的主题色板 ── */
+.sp-theme { display: flex; align-items: center; gap: 10px; }
+.swatches { display: flex; gap: 7px; margin-left: auto; }
+.swatch {
+  width: 19px;
+  height: 19px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--sw);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(16, 16, 22, .14);
+  transition: transform .14s var(--ease-spring), box-shadow .14s;
+}
+.swatch:hover { transform: scale(1.12); }
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--sw); }
+
+/* ── 表单里的时间重叠提示：只提示，不拦保存 ── */
+.conflict-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 2px 0 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12.5px;
+  line-height: 1.5;
+  box-shadow: inset 0 0 0 1px var(--warn-line);
+}
+.conflict-tip b { font-weight: 600; }
+html[data-theme="dark"] .conflict-tip { background: #2f2a1c; color: #e3c37a; box-shadow: inset 0 0 0 1px #4a3f24; }
