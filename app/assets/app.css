@@ -2743,3 +2743,24 @@ html[data-theme="dark"] .ev:hover { background: #2e2e33; }
 }
 .conflict-tip b { font-weight: 600; }
 html[data-theme="dark"] .conflict-tip { background: #2f2a1c; color: #e3c37a; box-shadow: inset 0 0 0 1px #4a3f24; }
+
+/* ═══ 1.15.1 主题色收尾：残留硬编码色 + 深色主题 ═══ */
+/* 上/下月的周末日期原本写死粉红，换主题后会跳出来 */
+.day.out.weekend .num { color: color-mix(in srgb, var(--red) 26%, var(--text3)); }
+.day.out.weekend .lun { color: var(--text3); }
+/* 侧栏头像、登录页链接原本写死 iOS 蓝 */
+.side-user b { background: linear-gradient(180deg, var(--brand-hi), var(--brand)); }
+.lg.move .lg-a, .lg.lg-auth.login .lg-a { color: var(--brand); }
+/* 深色底上原色偏沉，深色主题单独提亮一档 */
+html[data-theme="dark"][data-accent="crimson"]  { --brand:#e0503f; --brand-deep:#c03a2c; --brand-hi:#f47263; --brand-mid:#e35a45; --brand-far:#d64a37; --red:#ef5f4e; }
+html[data-theme="dark"][data-accent="navy"]     { --brand:#5b82ad; --brand-deep:#43678f; --brand-hi:#82a3c6; --brand-mid:#6c91b8; --brand-far:#5f86ae; --red:#79a0c4; }
+html[data-theme="dark"][data-accent="pine"]     { --brand:#57937a; --brand-deep:#427a63; --brand-hi:#7fb299; --brand-mid:#68a288; --brand-far:#5c9279; --red:#77ae94; }
+html[data-theme="dark"][data-accent="clay"]     { --brand:#b87c52; --brand-deep:#99633e; --brand-hi:#d3a179; --brand-mid:#c48a60; --brand-far:#ba7f54; --red:#cf9366; }
+html[data-theme="dark"][data-accent="slate"]    { --brand:#63889b; --brand-deep:#4b6c7d; --brand-hi:#8aabb9; --brand-mid:#749aa9; --brand-far:#688e9f; --red:#8fb0bf; }
+html[data-theme="dark"][data-accent="graphite"] { --brand:#6a6a74; --brand-deep:#52525a; --brand-hi:#8f8f99; --brand-mid:#7a7a85; --brand-far:#6f6f79; --red:#9a9aa4; }
+
+/* ═══ 1.15.2 换主题别让颜色卡住 ═══ */
+/* 带 transition 的元素（日期圆点等）在变量切换时会停在旧主题色，切换瞬间统一关过渡 */
+html.accent-swap *,
+html.accent-swap *::before,
+html.accent-swap *::after { transition: none !important; }

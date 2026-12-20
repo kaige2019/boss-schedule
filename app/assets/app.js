@@ -1585,7 +1585,15 @@ const ACCENTS = [
 
 function applyAccent(key, persist) {
   const hit = ACCENTS.some((a) => a.k === key) ? key : "crimson";
-  document.documentElement.dataset.accent = hit;
+  const rootEl = document.documentElement;
+  /* 1.15.2：切换瞬间停掉颜色过渡。.num 这类元素带 background/color transition，
+     变量一换会卡在旧主题色，必须整棵树先不做过渡再换色 */
+  rootEl.classList.add("accent-swap");
+  rootEl.dataset.accent = hit;
+  /* 读一次布局把新色算完，再立刻撤掉 accent-swap；
+     用同步重排而不是 rAF，页面在后台时 rAF 会被节流，class 会一直挂着导致全站没过渡 */
+  void rootEl.offsetWidth;
+  rootEl.classList.remove("accent-swap");
   const box = $("#swatches");
   if (box) {
     $$(".swatch", box).forEach((b) =>
