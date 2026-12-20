@@ -2200,3 +2200,455 @@ input, select, textarea { font: inherit; color: inherit; }
   vertical-align: 1px;
 }
 .pgroup.pick { background: var(--hover2, rgba(0,0,0,.04)); border-radius: 10px; }
+
+/* ═════════════════ 1.14.0 视觉与动效层 ═════════════════
+   只在桌面（≥761px）改视觉，手机版那套 iOS 观感原样保留。
+   动效一律走 transform/opacity，不触发布局。 */
+
+:root {
+  --brand: #d93b32;
+  --brand-deep: #bd2a20;
+  --ease-out: cubic-bezier(.22, .9, .28, 1);
+  --ease-spring: cubic-bezier(.2, 1.12, .36, 1);
+  --sh-1: 0 1px 2px rgba(16, 16, 22, .05);
+  --sh-2: 0 10px 30px -14px rgba(16, 16, 22, .24), 0 2px 6px -2px rgba(16, 16, 22, .06);
+  --sh-3: 0 28px 70px -24px rgba(16, 16, 22, .3), 0 4px 12px -4px rgba(16, 16, 22, .08);
+  --line: #e7e7eb;
+  --line2: #f0f0f3;
+  --seam: #eeeef1;
+  --cellhover: #f7f7fa;
+  --seg: #f1f1f4;
+  --text2: #7c7c84;
+  --text3: #b1b1b8;
+}
+
+/* ── 通用动效：按下、焦点、弹层进场 ── */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* 入场动画一律只动位移、不动透明度：标签在后台时动画时间线会冻结，
+   带 opacity 的入场一旦冻在首帧，整块内容就会"消失"。位移冻结最多偏几像素。
+   位移用独立的 translate/scale 属性，不碰 transform —— 弹窗是靠 transform 居中的。 */
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes sheetIn {
+  from { translate: 0 14px; scale: .985 }
+  to { translate: 0 0; scale: 1 }
+}
+@keyframes popIn {
+  from { translate: 0 -6px; scale: .97 }
+  to { translate: 0 0; scale: 1 }
+}
+@keyframes toastIn {
+  from { translate: 0 10px; scale: .97 }
+  to { translate: 0 0; scale: 1 }
+}
+@keyframes boardIn {
+  from { translate: 0 6px }
+  to { translate: 0 0 }
+}
+@keyframes rowIn {
+  from { translate: 0 3px }
+  to { translate: 0 0 }
+}
+@keyframes titleIn {
+  from { translate: 0 -3px }
+  to { translate: 0 0 }
+}
+@keyframes pulseDot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 59, 50, .45) }
+  60% { box-shadow: 0 0 0 5px rgba(217, 59, 50, 0) }
+}
+
+.sheet:not([hidden]) { animation: sheetIn .24s var(--ease-spring) forwards; }
+.setpanel:not([hidden]) { animation: sheetIn .26s var(--ease-spring) forwards; }
+.popover:not([hidden]) { animation: popIn .16s var(--ease-out) forwards; }
+.scrim:not([hidden]),
+.popover-scrim:not([hidden]) { animation: fadeIn .16s linear forwards; }
+.toast { animation: toastIn .26s var(--ease-spring) forwards; }
+
+/* 视图切换：board 每次重绘都带一次轻微上浮，方向感靠内容本身 */
+.board.anim { animation: boardIn .26s var(--ease-out) forwards; }
+.board.anim .ev,
+.board.anim .blk { animation: rowIn .3s var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 15ms); }
+
+/* 数字/标题变化时的一次呼吸 */
+#periodTitle.anim { animation: titleIn .22s var(--ease-out) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+@media (min-width: 761px) {
+  /* ── 顶栏：更低的存在感，把注意力留给日历 ── */
+  .toolbar {
+    height: 48px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line2);
+    background: #fff;
+  }
+  .seg {
+    background: var(--seg);
+    border-radius: 9px;
+    padding: 3px;
+    gap: 1px;
+    box-shadow: inset 0 1px 1px rgba(16, 16, 22, .04);
+  }
+  .seg button {
+    padding: 4px 15px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    color: var(--text2);
+    transition: background .16s var(--ease-out), color .16s, box-shadow .16s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button.on {
+    background: #fff;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(16, 16, 22, .08), 0 0 0 .5px rgba(16, 16, 22, .04);
+  }
+  .search {
+    height: 28px;
+    width: 148px;
+    border-radius: 8px;
+    background: #f4f4f6;
+    border: 1px solid transparent;
+    transition: width .2s var(--ease-out), background .16s, border-color .16s, box-shadow .16s;
+  }
+  .search:hover { background: #f0f0f3; }
+  .search:focus-within {
+    width: 210px;
+    background: #fff;
+    border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+    box-shadow: 0 0 0 3px rgba(217, 59, 50, .1);
+  }
+  .tool-link {
+    font-size: 12.5px;
+    color: var(--text2);
+    transition: color .14s;
+  }
+  .gear { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; transition: background .14s, color .14s, transform .3s var(--ease-out); }
+  .gear:hover { background: #f4f4f6; color: var(--text); transform: rotate(35deg); }
+  .gear svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .plus.lg {
+    width: 28px; height: 28px;
+    border-radius: 9px;
+    background: var(--brand);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 400;
+    box-shadow: 0 2px 6px -1px rgba(190, 40, 32, .45), inset 0 1px 0 rgba(255, 255, 255, .22);
+    transition: transform .16s var(--ease-out), box-shadow .16s, filter .16s;
+  }
+  .plus.lg:hover {
+    background: var(--brand);
+    color: #fff;
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px -3px rgba(190, 40, 32, .5), inset 0 1px 0 rgba(255, 255, 255, .25);
+  }
+  .plus.lg:active { transform: translateY(0) scale(.95); }
+  .side-user b {
+    background: linear-gradient(160deg, #8f8f97, #5f5f66);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+  }
+
+  /* ── 红条：纯色层叠代替平面渐变，光从上打下来 ── */
+  .titlebar {
+    position: relative;
+    overflow: hidden;
+    margin: 12px 16px 10px;
+    padding: 11px 14px 11px 18px;
+    gap: 10px;
+    border-radius: 16px;
+    background:
+      radial-gradient(130% 180% at -8% -40%, #f0604f 0%, #e3493c 40%, #d1362c 74%, #c02a22 100%);
+    box-shadow:
+      0 12px 28px -16px rgba(176, 42, 34, .6),
+      inset 0 1px 0 rgba(255, 255, 255, .22),
+      inset 0 -1px 0 rgba(120, 16, 12, .16);
+  }
+  .titlebar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 52%);
+  }
+  .titlebar h1 {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    text-shadow: 0 1px 1px rgba(110, 14, 10, .22);
+    position: relative;
+    z-index: 1;
+    flex: none;
+    white-space: nowrap;
+  }
+  /* 周视图的「14日 – 20日」比月视图长，让它自己截断，别把按钮挤到第二行 */
+  .clock { position: relative; z-index: 1; margin-left: 16px; min-width: 0; overflow: hidden; }
+  .nav { flex: none; flex-wrap: nowrap; }
+  .navbtn { white-space: nowrap; }
+  .clock b {
+    font-size: calc(var(--fs-clock, 28px) * .92);
+    font-weight: 600;
+    letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 1px rgba(110, 14, 10, .2);
+  }
+  .clock i { font-size: 13px; color: rgba(255, 255, 255, .58); }
+  .clock span { font-size: 12px; color: rgba(255, 255, 255, .66); letter-spacing: .01em; white-space: nowrap; }
+
+  .nav { position: relative; z-index: 1; gap: 4px; }
+  .navbtn {
+    height: 28px;
+    min-width: 28px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    font-size: 14px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+    transition: background .16s var(--ease-out), transform .12s, box-shadow .16s, color .16s;
+  }
+  .navbtn:hover {
+    background: rgba(255, 255, 255, .24);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+  }
+  .navbtn:active { transform: scale(.95); }
+  .nav .navbtn.wide { padding: 0 11px; font-size: 12.5px; font-weight: 500; letter-spacing: .1px; }
+  .navbtn.wide .caret { font-size: 14px; opacity: .66; }
+  .navbtn.txt {
+    background: rgba(255, 255, 255, .96);
+    color: var(--brand-deep);
+    font-weight: 600;
+    padding: 0 13px;
+    box-shadow: 0 1px 3px rgba(120, 16, 12, .22), inset 0 1px 0 #fff;
+  }
+  .navbtn.txt:hover { background: #fff; color: var(--brand-deep); box-shadow: 0 2px 8px rgba(120, 16, 12, .26), inset 0 1px 0 #fff; }
+
+  /* ── 月视图：细缝、轻悬停、红圆今天 ── */
+  .mhead { padding: 2px 4px 7px; }
+  .mhead span {
+    font-size: calc(var(--fs-head) * .76);
+    font-weight: 500;
+    letter-spacing: .08em;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+  .mhead span:nth-child(6), .mhead span:nth-child(7) { color: color-mix(in srgb, var(--red) 78%, #8a8a90); font-weight: 600; }
+  .grid {
+    gap: 1px;
+    padding: 1px;
+    background: var(--seam);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+  .day {
+    border-radius: 0;
+    padding: 5px 7px 4px;
+    transition: background .14s var(--ease-out), box-shadow .14s;
+  }
+  .day:hover { background: var(--cellhover); box-shadow: inset 0 0 0 1px #ececf0; }
+  .day.sel, .day.sel:hover {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #dfe0e6;
+  }
+  .day.first-in-row { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+  .day:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+  .day:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+  .num {
+    font-weight: 500;
+    height: calc(var(--fs-num) * 1.34);
+    min-width: calc(var(--fs-num) * 1.34);
+    transition: background .16s var(--ease-out), color .16s;
+  }
+  .day.today .num {
+    background: var(--brand);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 3px 8px -2px rgba(190, 40, 32, .45);
+  }
+  .day.weekend .num { color: color-mix(in srgb, var(--red) 82%, #7d7d84); }
+  .ev {
+    border-radius: 5px;
+    padding: 2px 5px;
+    background: color-mix(in srgb, var(--c) 13%, #fff);
+    color: color-mix(in srgb, var(--c) 66%, #101014);
+    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c) 88%, #fff);
+    transition: background .14s var(--ease-out), transform .12s var(--ease-out), box-shadow .14s;
+  }
+  .ev:hover {
+    background: color-mix(in srgb, var(--c) 20%, #fff);
+    transform: translateY(-1px);
+    box-shadow: inset 2px 0 0 var(--c), 0 3px 8px -3px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  .ev .dot { display: none; }
+
+  /* ── 周/日视图：整点线更淡，事件块更沉 ── */
+  .gut span { font-size: 10.5px; color: var(--text3); font-weight: 500; letter-spacing: .01em; }
+  .col { border-left: 1px solid #f2f2f5; }
+  .blk {
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 11.5px;
+    color: #fff;
+    background: color-mix(in srgb, var(--c) 88%, #000);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 6px -3px rgba(16, 16, 22, .35);
+    transition: transform .13s var(--ease-out), box-shadow .13s, filter .13s;
+  }
+  .blk:hover { transform: translateY(-1px); filter: brightness(1.04); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 6px 14px -6px rgba(16,16,22,.45); }
+  .blk b { font-weight: 600; letter-spacing: .01em; }
+  .now {
+    border-top: 2px solid var(--brand);
+    box-shadow: 0 0 8px rgba(217, 59, 50, .35);
+  }
+  .now::before { animation: pulseDot 2.6s ease-out infinite; }
+
+  /* ── 右栏：卡片分组、行内悬停位移 ── */
+  .arp { border-left: 1px solid var(--line2); background: #fcfcfd; }
+  .alm { padding: 16px 18px 14px; border-bottom: 1px solid var(--line2); background: #fff; }
+  .al-top b { font-weight: 600; letter-spacing: -.03em; }
+  /* 万年历里那枚「＋ 新日程」是右栏唯一的主操作，给它主色描边，别做成灰块 */
+  .alm .al-add {
+    margin-top: 10px;
+    width: 100%;
+    height: 32px;
+    border-radius: 9px;
+    background: #fff;
+    border: 1px solid color-mix(in srgb, var(--brand) 34%, transparent);
+    color: var(--brand-deep);
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(16, 16, 22, .04);
+    transition: background .15s var(--ease-out), border-color .15s, transform .12s, box-shadow .15s;
+  }
+  .alm .al-add:hover {
+    background: color-mix(in srgb, var(--brand) 7%, #fff);
+    border-color: color-mix(in srgb, var(--brand) 52%, transparent);
+    box-shadow: 0 3px 10px -4px rgba(190, 40, 32, .35);
+  }
+  .alm .al-add:active { transform: scale(.99); }
+  /* 今日空态：虚线幽灵按钮，不用和上面抢注意力 */
+  .arp-today .al-add {
+    width: 100%;
+    height: 34px;
+    border-radius: 9px;
+    background: transparent;
+    border: 1px dashed #e0e0e6;
+    color: var(--text3);
+    font-size: 12px;
+    font-weight: 400;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .arp-today .al-add:hover { border-color: #cfcfd7; color: var(--text2); background: rgba(0, 0, 0, .015); }
+  .arp-tabs {
+    padding: 8px 10px 6px;
+    gap: 4px;
+    background: #fcfcfd;
+    border-bottom: 1px solid var(--line2);
+  }
+  .arp-tab {
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    transition: background .14s, color .14s;
+  }
+  .arp-list, .arp-today { padding: 8px 8px 24px; }
+  .prow {
+    border-radius: 9px;
+    padding: 7px 9px;
+    transition: background .14s var(--ease-out), transform .14s var(--ease-out), box-shadow .14s;
+  }
+  .prow:hover {
+    background: #fff;
+    transform: translateX(1px);
+    box-shadow: 0 1px 2px rgba(16, 16, 22, .06), 0 0 0 1px var(--line2);
+  }
+  .prow .pt { box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+
+  /* ── 弹层：更大的圆角、更薄的阴影、更克制的分隔 ── */
+  .sheet {
+    border-radius: 16px;
+    box-shadow: var(--sh-3);
+    border: 1px solid rgba(16, 16, 22, .06);
+    max-height: min(84vh, 800px);
+  }
+  .sheet-head { height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line2); }
+  .sheet-head h2 { font-size: 13.5px; letter-spacing: .01em; }
+  .sheet-body { padding: 14px 16px 8px; }
+  .sheet-foot {
+    padding: 12px 16px;
+    border-top: 1px solid var(--line2);
+    background: #fcfcfd;
+  }
+  .field > span { font-size: 11.5px; color: var(--text2); letter-spacing: .01em; }
+  /* 类别/优先级选中态跟品牌色走，别在同一个弹窗里出现第二套主色 */
+  .chips button {
+    height: 30px;
+    padding: 0 13px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    background: #f5f5f7;
+    border-color: transparent;
+    transition: background .14s var(--ease-out), color .14s, box-shadow .14s, transform .12s;
+  }
+  .chips button:hover { background: #efeff2; color: var(--text); }
+  .chips button:active { transform: scale(.97); }
+  .chips button.on {
+    background: color-mix(in srgb, var(--brand) 10%, #fff);
+    color: var(--brand-deep);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 42%, transparent);
+  }
+  /* 主按钮统一品牌红，和红条、今天圆点是一条视觉线 */
+  .btn.primary {
+    background: var(--brand);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 2px 6px -2px rgba(190, 40, 32, .45), inset 0 1px 0 rgba(255, 255, 255, .2);
+    transition: filter .14s, transform .12s, box-shadow .14s;
+  }
+  .btn.primary:hover {
+    background: var(--brand);
+    filter: brightness(1.06);
+    box-shadow: 0 4px 12px -4px rgba(190, 40, 32, .5), inset 0 1px 0 rgba(255, 255, 255, .22);
+  }
+  .btn.primary:active { transform: scale(.98); }
+  .field input, .field select, .field textarea,
+  .time-pair input {
+    border-radius: 9px;
+    background: #f5f5f7;
+    border: 1px solid transparent;
+    transition: background .14s, border-color .14s, box-shadow .14s;
+  }
+  .field input:hover, .field select:hover, .field textarea:hover { background: #f1f1f4; }
+  .field input:focus, .field select:focus, .field textarea:focus,
+  .time-pair input:focus {
+    background: #fff;
+    border-color: color-mix(in srgb, var(--brand) 42%, transparent);
+    box-shadow: 0 0 0 3px rgba(217, 59, 50, .1);
+  }
+  .setpanel { border-radius: 18px; box-shadow: var(--sh-3); }
+  .popover { border-radius: 14px; box-shadow: var(--sh-3); }
+
+  /* ── 宽屏：把右栏和字号往上提一档，别让月格子空成大操场 ── */
+  @media (min-width: 1700px) {
+    .app { grid-template-columns: minmax(0, 1fr) 400px; }
+    .titlebar { margin: 14px 20px 12px; padding: 13px 18px 13px 22px; }
+    .titlebar h1 { font-size: 26px; }
+    .clock b { font-size: calc(var(--fs-clock, 28px) * 1.02); }
+    .navbtn { height: 30px; min-width: 30px; }
+    .day { padding: 7px 9px 6px; }
+    .alm { padding: 20px 20px 16px; }
+  }
+}

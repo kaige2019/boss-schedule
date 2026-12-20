@@ -1106,6 +1106,11 @@ function renderTitle() {
     btn.setAttribute("aria-label", pair[iLong]);
     btn.title = pair[iLong];
   });
+  // 期间标题换字时轻轻上浮一下，翻月不会像"整块刷新"
+  if (t.textContent !== S._titleShown) {
+    S._titleShown = t.textContent;
+    if (!S._quiet) replayAnim(t, "anim");
+  }
 }
 
 function render() {
@@ -1135,6 +1140,24 @@ function render() {
   }
   renderSidebar();
   renderPanel();
+  // 只有"用户主动换视图/翻页"才播入场动效；后台 60 秒静默同步用的是 render()，
+  // 走 S._quiet 开关，避免每分钟整块日历闪一下
+  if (!S._quiet) {
+    // 事件条依次浮起：给每块一个序号，CSS 按序号错峰，播完就撤掉 class，
+    // 免得 animation 的 fill 状态压住 hover 的位移
+    board.querySelectorAll(".ev, .blk").forEach((n, i) => n.style.setProperty("--i", Math.min(i, 18)));
+    replayAnim(board, "anim");
+  }
+}
+
+/* 重播一次入场动画：先摘掉 class 触发 reflow，再加回去，播完自动摘除 */
+function replayAnim(el, cls, ttl = 460) {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  clearTimeout(el._animT);
+  el._animT = setTimeout(() => el.classList.remove(cls), ttl);
 }
 
 async function refresh() {
@@ -2059,9 +2082,12 @@ async function boot() {
     setInterval(async () => {
       if (!document.getElementById("sheet").hidden || S.editing) return; // 正在编辑不打断
       try {
+        S._quiet = true;
         await loadEvents();
         render();
-      } catch (_) { /* 网络抖动忽略 */ }
+      } catch (_) { /* 网络抖动忽略 */ } finally {
+        S._quiet = false;
+      }
     }, 60 * 1000);
     // 用户第一次点击时申请一次系统通知权限（弹窗在后台也能提醒）
     document.addEventListener(
