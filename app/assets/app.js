@@ -1090,6 +1090,22 @@ function renderTitle() {
       WEEKDAY[(c.getDay() + 6) % 7].slice(1)
     }`;
   }
+  // 左右按钮的字跟着视图走：月视图读「上月/下月」，日视图读「前一天/后一天」，
+  // 免得两个光秃秃的箭头被当成"昨天、前天"
+  const pair =
+    S.view === "month" || S.view === "list"
+      ? ["上月", "下月", "上个月", "下个月"]
+      : S.view === "week"
+        ? ["上周", "下周", "上一周", "下一周"]
+        : ["前一天", "后一天", "前一天", "后一天"];
+  [["#prevBtn", 0, 2], ["#nextBtn", 1, 3]].forEach(([sel, iShort, iLong]) => {
+    const btn = $(sel);
+    if (!btn) return;
+    const lbl = btn.querySelector(".lbl");
+    if (lbl) lbl.textContent = pair[iShort];
+    btn.setAttribute("aria-label", pair[iLong]);
+    btn.title = pair[iLong];
+  });
 }
 
 function render() {
