@@ -2830,3 +2830,86 @@ html.accent-swap *::after { transition: none !important; }
 .sp-tip.bad { color: var(--red); }
 /* 到点提醒面板的行标签比主题色面板长，单独放宽一点，避免「开启推送」折行 */
 .sp-pane[data-pane="push"] .sp-name { width: 62px; }
+
+/* ───────── 1.17.0 ───────── */
+
+/* 跨天日程的延续段：比正式日程淡一档，一眼看出是「接着昨天」 */
+.ev.cont {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--tint2);
+  color: color-mix(in srgb, var(--c) 58%, var(--text2));
+}
+.ev.cont .dot { opacity: .45; }
+.ev.cont .n { font-weight: 400; }
+.ev.cont:hover { background: var(--tint); }
+
+.blk.cont {
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent);
+  color: var(--c);
+}
+.blk.cont b { font-weight: 500; }
+
+#scopeScrim:not([hidden]) { background: rgba(0, 0, 0, .22); }
+
+.prow.cont .pt, .lrow.cont .lt, .ag-row.cont .ag-t { color: var(--text3); }
+.prow.cont .pn, .lrow.cont .ln, .ag-row.cont .ag-n { opacity: .82; }
+.prow.cont .pd, .lrow.cont .ld { opacity: .4; }
+
+/* 改重复日程时的范围选择 */
+.scope-pick {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 120;
+  width: min(340px, calc(100vw - 40px));
+  padding: 18px 16px 12px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .28), 0 0 0 .5px rgba(0, 0, 0, .08);
+}
+.scope-pick h2 {
+  margin: 0 4px 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.scope-list { display: flex; flex-direction: column; gap: 6px; }
+.scope-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 12px;
+  border: .5px solid var(--line);
+  border-radius: 11px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font: inherit;
+  transition: background .14s ease, border-color .14s ease;
+}
+.scope-list button:hover {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--red) 40%, var(--line));
+}
+.scope-list button b { font-size: 13.5px; font-weight: 600; }
+.scope-list button span { font-size: 11.5px; color: var(--text3); }
+.scope-cancel {
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.scope-cancel:hover { background: var(--hover); }
+
+.pv-row.cont .pv-t { color: var(--text3); }
+.pv-row.cont .pv-n { opacity: .82; }
+.pv-row.cont .pv-d { opacity: .4; }

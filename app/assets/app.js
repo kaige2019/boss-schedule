@@ -328,14 +328,46 @@ function visibleEvents() {
   });
 }
 
+/* 1.17.0：跨天的日程要在开始日和后面每一天都看得见
+   后面那些天用的是「延续段」：同一条日程的副本，带 _cont 标记，点击仍打开原条 */
+function spanOf(e) {
+  if (!e.end_at) return null;
+  const s = new Date(e.start_at);
+  const en = new Date(e.end_at);
+  if (!(en.getTime() > s.getTime())) return null;
+  const sKey = ymd(s);
+  const eKey = ymd(en);
+  if (sKey === eKey) return null;
+  return { sKey, eKey, endsMidnight: en.getHours() === 0 && en.getMinutes() === 0 };
+}
+
 function eventsByDay(list) {
   const map = new Map();
-  for (const e of list) {
-    const key = ymd(new Date(e.start_at));
+  const add = (key, item) => {
     if (!map.has(key)) map.set(key, []);
-    map.get(key).push(e);
+    map.get(key).push(item);
+  };
+  for (const e of list) {
+    add(ymd(new Date(e.start_at)), e);
+    const sp = spanOf(e);
+    if (!sp) continue;
+    // 结束在次日 00:00 的不占结束那天
+    const lastDay = sp.endsMidnight ? addDays(parseDate(sp.eKey), -1) : parseDate(sp.eKey);
+    let d = addDays(parseDate(sp.sKey), 1);
+    let guard = 0;
+    while (startOfDay(d) <= startOfDay(lastDay) && guard < 90) {
+      guard += 1;
+      add(ymd(d), Object.assign({}, e, { _cont: true, _contLast: sameDay(d, lastDay) }));
+      d = addDays(d, 1);
+    }
   }
-  for (const arr of map.values()) arr.sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+  for (const arr of map.values()) {
+    arr.sort((a, b) => {
+      const ca = a._cont ? 0 : 1;
+      const cb = b._cont ? 0 : 1;
+      return ca - cb || new Date(a.start_at) - new Date(b.start_at);
+    });
+  }
   return map;
 }
 
@@ -365,13 +397,18 @@ async function loadEvents() {
   // 否则先发后到的空结果会把整块日程清空（表现为「点一下日历日程全不见了」）
   const seq = (S._loadSeq = (S._loadSeq || 0) + 1);
   S.loading = true;
+  const limit = 2000;
   try {
     const data = await api(
-      `/api/schedules?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=1200`
+      `/api/schedules?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=${limit}`
     );
     if (seq !== S._loadSeq) return;
     S.events = Array.isArray(data) ? data : [];
     S.loaded = true;
+    // 1.17.0：条数顶到上限时说一声，别让人以为日程丢了
+    if (S.events.length >= limit) {
+      toast(`这段时间日程超过 ${limit} 条，只显示了前 ${limit} 条，请缩小范围或先搜索`);
+    }
   } catch (err) {
     if (seq !== S._loadSeq) return;
     if (!S.loaded) S.events = []; // 从没成功过才清空；有旧数据就先留着，别让界面变空白
@@ -399,9 +436,9 @@ function renderPanel() {
   const todayBox = $("#todayList");
   if (todayBox) {
     const todayKey = ymd(new Date());
-    const todayList = visibleEvents()
+    const todayList = (eventsByDay(visibleEvents()).get(todayKey) || [])
+      .slice()
       // 今天的所有日程都要看得见：已过时间的排在后面淡显，不再被过滤掉
-      .filter((e) => ymd(new Date(e.start_at)) === todayKey)
       .sort((a, b) => {
         const pa = pastOf(a) ? 1 : 0;
         const pb = pastOf(b) ? 1 : 0;
@@ -413,9 +450,9 @@ function renderPanel() {
       ? todayList
           .map((e) => {
             const c = (CATS[e.category] || CATS.other).c;
-            const time = e.all_day ? "全天" : hm(new Date(e.start_at));
+            const time = e._cont ? "延续" : e.all_day ? "全天" : hm(new Date(e.start_at));
             const meta = [e.place, e.created_by ? `${e.created_by} 添加` : ""].filter(Boolean).join(" · ");
-            return `<button type="button" class="prow ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
+            return `<button type="button" class="prow ${esc(e.status)}${pastCls(e)}${e._cont ? " cont" : ""}" data-open="${e.id}"${e._cont ? "" : dragAttrs(e)} style="--c:${esc(c)}">
               <span class="pt">${time}</span>
               <i class="pd"></i>
               <span class="pn">${esc(e.title)}</span>
@@ -428,19 +465,18 @@ function renderPanel() {
 
   // 「全部日程」固定按本月整月来列，切到日/周视图也不会只剩一天
   const [mFrom, mTo] = rangeOf("month", S.cursor);
-  const list = visibleEvents()
-    .filter((e) => {
-      const t = new Date(e.start_at).getTime();
+  const byDay = eventsByDay(visibleEvents());
+  const keys = [...byDay.keys()]
+    .filter((k) => {
+      const t = parseDate(k).getTime();
       return t >= mFrom.getTime() && t < mTo.getTime();
     })
-    .slice()
-    .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+    .sort();
+  const monthCount = keys.reduce((n, k) => n + (byDay.get(k) || []).length, 0);
 
-  $("#arpCount").textContent = list.length ? `${list.length} 项` : "本月暂无";
+  $("#arpCount").textContent = monthCount ? `${monthCount} 项` : "本月暂无";
   renderLogs();
 
-  const byDay = eventsByDay(list);
-  const keys = [...byDay.keys()].sort();
   const today = new Date();
 
   // 月视图里点中的这天即使没有日程也列出来，写「这天没有安排」，不然点了像什么都没了
@@ -463,9 +499,9 @@ function renderPanel() {
       const rows = dayEvents
         .map((e) => {
           const c = (CATS[e.category] || CATS.other).c;
-          const time = e.all_day ? "全天" : hm(new Date(e.start_at));
+          const time = e._cont ? "延续" : e.all_day ? "全天" : hm(new Date(e.start_at));
           const meta = [e.place, e.created_by ? `${e.created_by} 添加` : ""].filter(Boolean).join(" · ");
-          return `<button type="button" class="prow ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
+          return `<button type="button" class="prow ${esc(e.status)}${pastCls(e)}${e._cont ? " cont" : ""}" data-open="${e.id}"${e._cont ? "" : dragAttrs(e)} style="--c:${esc(c)}">
             <span class="pt">${time}</span>
             <i class="pd"></i>
             <span class="pn">${esc(e.title)}</span>
@@ -589,6 +625,12 @@ function renderLogs() {
 
 function pillHtml(e) {
   const c = (CATS[e.category] || CATS.other).c;
+  if (e._cont) {
+    return `<button type="button" class="ev cont ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"
+      title="${esc("延续自前一天：" + e.title)}"
+      style="--c:${esc(c)};--tint:${rgba(c, 0.1)};--tint2:${rgba(c, 0.18)}">
+      <i class="dot"></i><span class="n">↳ ${esc(e.title)}</span></button>`;
+  }
   const time = e.all_day ? "" : `<span class="t">${hm(new Date(e.start_at))}</span>`;
   const tip = [e.all_day ? "全天" : hm(new Date(e.start_at)), e.title, e.created_by ? `${e.created_by} 添加` : ""]
     .filter(Boolean)
@@ -656,8 +698,8 @@ function agendaHtml(byDay) {
     ? list
         .map((e) => {
           const c = (CATS[e.category] || CATS.other).c;
-          return `<button type="button" class="ag-row ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
-            <span class="ag-t">${e.all_day ? "全天" : hm(new Date(e.start_at))}</span>
+          return `<button type="button" class="ag-row ${esc(e.status)}${pastCls(e)}${e._cont ? " cont" : ""}" data-open="${e.id}"${e._cont ? "" : dragAttrs(e)} style="--c:${esc(c)}">
+            <span class="ag-t">${e._cont ? "延续" : e.all_day ? "全天" : hm(new Date(e.start_at))}</span>
             <i class="ag-d"></i>
             <span class="ag-n">${esc(e.title)}</span>
             <span class="ag-m">${esc(e.created_by ? `${e.created_by} 添加` : STATUS[e.status] || "")}</span>
@@ -723,7 +765,9 @@ function layoutColumn(list) {
       const s = new Date(e.start_at);
       const en = e.end_at ? new Date(e.end_at) : new Date(s.getTime() + 30 * 60000);
       const startMin = s.getHours() * 60 + s.getMinutes();
-      const endMin = Math.max(startMin + 20, (en.getTime() - new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime()) / 60000);
+      // 跨天的块画到当天 24:00 为止，剩下的交给次日的延续块
+      const rawEnd = (en.getTime() - new Date(s.getFullYear(), s.getMonth(), s.getDate()).getTime()) / 60000;
+      const endMin = Math.min(1440, Math.max(startMin + 20, rawEnd));
       return {
         e,
         startMin,
@@ -806,7 +850,8 @@ function renderTimeGrid(days) {
   const colsHtml = days
     .map((d) => {
       const key = ymd(d);
-      const list = (byDay.get(key) || []).filter((e) => !e.all_day);
+      const dayList = byDay.get(key) || [];
+      const list = dayList.filter((e) => !e.all_day && !e._cont);
       const blocks = layoutColumn(list)
         .map((it) => {
           const e = it.e;
@@ -820,8 +865,23 @@ function renderTimeGrid(days) {
             <b>${esc(e.title)}</b>${it.height >= 32 ? `<i>${hm(s)}${e.end_at ? "–" + hm(en) : ""}</i>` : ""}</button>`;
         })
         .join("");
+      // 跨天日程的延续段：从当天 00:00 画到结束时间
+      const dayStart = startOfDay(d).getTime();
+      const contBlocks = dayList
+        .filter((e) => e._cont && !e.all_day)
+        .map((e) => {
+          const c = (CATS[e.category] || CATS.other).c;
+          const en = new Date(e.end_at);
+          const endMin = Math.min(1440, Math.max(10, (en.getTime() - dayStart) / 60000));
+          const h = Math.max(14, endMin * (HOUR_PX / 60));
+          const tail = endMin < 1440 ? `延续至 ${hm(en)}` : "延续";
+          return `<button type="button" class="blk cont ${esc(e.status)}" data-open="${e.id}" title="${esc("延续：" + e.title)}"
+            style="--c:${esc(c)};top:0;height:${h}px;left:calc(0% + 2px);width:calc(100% - 5px)">
+            <b>↳ ${esc(e.title)}</b>${h >= 32 ? `<i>${tail}</i>` : ""}</button>`;
+        })
+        .join("");
       const nowLine = sameDay(d, now) ? `<div class="now" style="top:${nowTop}px"></div>` : "";
-      return `<div class="col ${isWeekend(d) ? "weekend" : ""}" style="height:${24 * HOUR_PX}px">${blocks}${nowLine}</div>`;
+      return `<div class="col ${isWeekend(d) ? "weekend" : ""}" style="height:${24 * HOUR_PX}px">${contBlocks}${blocks}${nowLine}</div>`;
     })
     .join("");
 
@@ -854,8 +914,8 @@ function renderWeekAgenda(days) {
         ? list
             .map((e) => {
               const c = (CATS[e.category] || CATS.other).c;
-              const time = e.all_day ? "全天" : hm(new Date(e.start_at));
-              return `<button type="button" class="lrow ${esc(e.status)}" data-open="${e.id}" style="--c:${esc(c)}">
+              const time = e._cont ? "延续" : e.all_day ? "全天" : hm(new Date(e.start_at));
+              return `<button type="button" class="lrow ${esc(e.status)}${e._cont ? " cont" : ""}" data-open="${e.id}" style="--c:${esc(c)}">
                 <span class="lt">${time}</span>
                 <i class="ld"></i>
                 <span class="ln">${esc(e.title)}</span>
@@ -888,11 +948,11 @@ function renderList() {
         .get(key)
         .map((e) => {
           const c = (CATS[e.category] || CATS.other).c;
-          const time = e.all_day ? "全天" : hm(new Date(e.start_at));
+          const time = e._cont ? "延续" : e.all_day ? "全天" : hm(new Date(e.start_at));
           const meta = [e.created_by ? `${e.created_by} 添加` : "", e.place]
             .filter(Boolean)
             .join(" · ");
-          return `<button type="button" class="lrow ${esc(e.status)}${pastCls(e)}" data-open="${e.id}"${dragAttrs(e)} style="--c:${esc(c)}">
+          return `<button type="button" class="lrow ${esc(e.status)}${pastCls(e)}${e._cont ? " cont" : ""}" data-open="${e.id}"${e._cont ? "" : dragAttrs(e)} style="--c:${esc(c)}">
             <span class="lt">${time}</span>
             <i class="ld"></i>
             <span class="ln">${esc(e.title)}</span>
@@ -1181,8 +1241,8 @@ function openDayPopover(anchor, key) {
     ${list
       .map((e) => {
         const c = (CATS[e.category] || CATS.other).c;
-        return `<button type="button" class="pv-row ${esc(e.status)}" data-open="${e.id}" style="--c:${esc(c)}">
-          <span class="pv-t">${e.all_day ? "全天" : hm(new Date(e.start_at))}</span>
+        return `<button type="button" class="pv-row ${esc(e.status)}${e._cont ? " cont" : ""}" data-open="${e.id}" style="--c:${esc(c)}">
+          <span class="pv-t">${e._cont ? "延续" : e.all_day ? "全天" : hm(new Date(e.start_at))}</span>
           <i class="pv-d"></i>
           <span class="pv-n">${esc(e.title)}</span>
           <span class="pv-m">${esc(e.created_by || "")}</span>
@@ -1424,6 +1484,51 @@ function collect() {
   };
 }
 
+/* 1.17.0：编辑重复系列里的某条时，先问改动要落到哪几条 */
+function seriesChanged(p) {
+  const e = S.editing;
+  if (!e) return false;
+  const iso = (v) => (v ? new Date(v).toISOString() : "");
+  return (
+    (e.title || "") !== p.title ||
+    iso(e.start_at) !== iso(p.start_at) ||
+    iso(e.end_at) !== iso(p.end_at) ||
+    (e.recurrence || "") !== (p.recurrence || "") ||
+    (e.place || "") !== (p.place || "")
+  );
+}
+
+function pickScope() {
+  return new Promise((resolve) => {
+    const box = $("#scopePick");
+    const scrim = $("#scopeScrim");
+    if (!box || !scrim) {
+      resolve("single");
+      return;
+    }
+    const done = (v) => {
+      box.hidden = true;
+      scrim.hidden = true;
+      box.removeEventListener("click", onClick);
+      scrim.removeEventListener("click", onScrim);
+      resolve(v);
+    };
+    const onClick = (ev) => {
+      const b = ev.target.closest("[data-scope]");
+      if (b) {
+        done(b.dataset.scope);
+        return;
+      }
+      if (ev.target.closest("#scopeCancel")) done("");
+    };
+    const onScrim = () => done("");
+    box.addEventListener("click", onClick);
+    scrim.addEventListener("click", onScrim);
+    scrim.hidden = false;
+    box.hidden = false;
+  });
+}
+
 async function save(ev) {
   ev.preventDefault();
   let payload;
@@ -1434,15 +1539,20 @@ async function save(ev) {
     return;
   }
 
-  // 1.13.3：添加人一律是登录账号，这里不再拦截保存
-
   const btn = $('button[type="submit"]', sheet);
+  let scope = "";
+  if (S.editing && S.editing.series_id && seriesChanged(payload)) {
+    scope = await pickScope();
+    if (!scope) return;
+  }
   btn.disabled = true;
   try {
     let saved = null;
     if (S.editing) {
-      saved = await api(`/api/schedules/${S.editing.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-      toast("已保存");
+      const body = Object.assign({}, payload);
+      if (scope) body.scope = scope;
+      saved = await api(`/api/schedules/${S.editing.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      toast(scope === "all" ? "整个系列已更新" : scope === "future" ? "这一天及以后已更新" : "已保存");
     } else {
       saved = await api("/api/schedules", { method: "POST", body: JSON.stringify(payload) });
       const d = new Date((saved && saved.start_at) || payload.start_at);
@@ -1594,6 +1704,66 @@ function bindExportMenu() {
   });
 }
 
+/* ───────────── 手机日历订阅（1.17.0） ───────────── */
+
+let feedUrls = [];
+
+function feedSay(text, bad) {
+  const m = $("#feedMsg");
+  if (!m) return;
+  m.textContent = text || "";
+  m.classList.toggle("bad", Boolean(bad));
+}
+
+async function loadFeed() {
+  const inp = $("#feedUrl");
+  if (!inp) return;
+  try {
+    const r = await api("/api/settings/feed");
+    feedUrls = (r && r.urls) || [];
+    const lan = feedUrls.find((x) => x.name !== "本机") || feedUrls[0];
+    inp.value = lan ? lan.url : "";
+  } catch (_) {
+    /* 老版本后端没有这个接口，静默跳过 */
+  }
+}
+
+async function copyFeed() {
+  const inp = $("#feedUrl");
+  const text = inp ? inp.value : "";
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    feedSay("已复制，粘到手机日历的「添加订阅日历」里");
+  } catch (_) {
+    try {
+      inp.select();
+      document.execCommand("copy");
+      feedSay("已复制，粘到手机日历的「添加订阅日历」里");
+    } catch (e2) {
+      feedSay("复制失败，请手动选中复制", true);
+    }
+  }
+}
+
+async function resetFeed() {
+  if (!window.confirm("重新生成后，手机里已添加的订阅会失效，需要重新添加一次。确定？")) return;
+  const btn = $("#feedReset");
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api("/api/settings/feed", { method: "POST", body: JSON.stringify({ reset: true }) });
+    feedUrls = (r && r.urls) || [];
+    const lan = feedUrls.find((x) => x.name !== "本机") || feedUrls[0];
+    const inp = $("#feedUrl");
+    if (inp && lan) inp.value = lan.url;
+    feedSay("已换新地址，请在手机上重新添加");
+  } catch (err) {
+    feedSay(err.message || "重新生成失败", true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 /* ───────────── 到点提醒（webhook） ───────────── */
 
 async function loadPush() {
@@ -1661,7 +1831,11 @@ async function copyDay(key) {
   const body = list.length
     ? list
         .map((e) => {
-          const t = e.all_day ? "全天" : `${hm(new Date(e.start_at))}${e.end_at ? "–" + hm(new Date(e.end_at)) : ""}`;
+          const t = e._cont
+            ? "延续"
+            : e.all_day
+            ? "全天"
+            : `${hm(new Date(e.start_at))}${e.end_at ? "–" + hm(new Date(e.end_at)) : ""}`;
           const extra = [e.place, e.attendees].filter(Boolean).join(" / ");
           return `${t} ${e.title}${extra ? `（${extra}）` : ""}`;
         })
@@ -1847,6 +2021,7 @@ function openSetPanel() {  const panel = $("#setPanel");
   panel.hidden = false;
   applySetPane(S.setPane);
   loadNet();
+  loadFeed();
   loadLogs().then(renderLogs);
   loadUsers().then(renderUsers);
   const acct = $("#acctName");
@@ -1960,6 +2135,13 @@ function bind() {
     pushUrlInput.addEventListener("input", () => pushMsg(""));
     loadPush();
   }
+  const feedCopyBtn = $("#feedCopy");
+  if (feedCopyBtn) {
+    feedCopyBtn.addEventListener("click", copyFeed);
+    loadFeed();
+  }
+  const feedResetBtn = $("#feedReset");
+  if (feedResetBtn) feedResetBtn.addEventListener("click", resetFeed);
   const arpAdd = $("#arpAdd");
   if (arpAdd) arpAdd.addEventListener("click", () => openSheet(null, { date: ymd(new Date()) }));
 

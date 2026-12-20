@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1156">
+<link rel="stylesheet" href="./assets/app.css?v=1170">
 </head>
 <body>
 
@@ -64,7 +64,18 @@
 
 <div class="popover-scrim" id="spScrim" hidden></div>
 <div class="popover-scrim" id="popoverScrim" hidden></div>
+<div class="popover-scrim" id="scopeScrim" hidden></div>
 <div class="popover" id="dayPopover" hidden></div>
+
+<div class="scope-pick" id="scopePick" hidden role="dialog" aria-label="修改重复日程">
+  <h2>改哪几条？</h2>
+  <div class="scope-list">
+    <button type="button" data-scope="single"><b>仅这一天</b><span>其他日期保持原样</span></button>
+    <button type="button" data-scope="future"><b>这一天及以后</b><span>前面已经发生的保留</span></button>
+    <button type="button" data-scope="all"><b>整个系列</b><span>所有日期一起改</span></button>
+  </div>
+  <button type="button" class="scope-cancel" id="scopeCancel">取消</button>
+</div>
 
   <div class="setpanel" id="setPanel" hidden role="dialog" aria-label="设置">
   <div class="sp-head"><b>设置</b><button type="button" id="setClose">完成</button></div>
@@ -125,6 +136,13 @@
           <div class="sp-net-row"><span>手机</span><b id="netLan">…</b></div>
           <div class="sp-qr"><div id="qrBox" class="qr-box"></div></div>
         </div>
+        <div class="sp-sec">手机日历</div>
+        <label class="sp-field"><span>订阅地址</span><input id="feedUrl" readonly></label>
+        <div class="sp-actions">
+          <button type="button" class="sp-btn" id="feedCopy">复制地址</button>
+          <button type="button" class="sp-btn" id="feedReset">重新生成</button>
+        </div>
+        <div class="sp-tip" id="feedMsg"></div>
       </section>
       <section class="sp-pane" data-pane="push">
         <div class="sp-sec">到点推送到手机</div>
@@ -269,7 +287,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1156"></script>
+<script type="module" src="./assets/app.js?v=1170"></script>
 </body>
 </html>
 
