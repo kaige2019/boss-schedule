@@ -1121,6 +1121,7 @@ function render() {
   }
   renderSidebar();
   renderPanel();
+  renderFilterTip();
   // 只有"用户主动换视图/翻页"才播入场动效；后台 60 秒静默同步用的是 render()，
   // 走 S._quiet 开关，避免每分钟整块日历闪一下
   if (!S._quiet) {
@@ -1129,6 +1130,37 @@ function render() {
     board.querySelectorAll(".ev, .blk").forEach((n, i) => n.style.setProperty("--i", Math.min(i, 18)));
     replayAnim(board, "anim");
   }
+}
+
+/* 搜索条件生效时说清楚"是被筛掉了"，不然日历一空就像日程丢了 */
+function renderFilterTip() {
+  const board = $("#board");
+  const host = board && board.parentElement;
+  if (!host) return;
+  let tip = $("#filterTip");
+  const q = (S.q || "").trim();
+  if (!q) {
+    if (tip) tip.remove();
+    return;
+  }
+  const hit = visibleEvents().length;
+  if (!tip) {
+    tip = document.createElement("div");
+    tip.id = "filterTip";
+    tip.className = "filter-tip";
+    tip.addEventListener("click", (ev) => {
+      if (!ev.target.closest("[data-filter-clear]")) return;
+      const el = $("#searchInput");
+      if (el) {
+        el.value = "";
+        el.dataset.touched = "1";
+      }
+      S.q = "";
+      render();
+    });
+    host.insertBefore(tip, board);
+  }
+  tip.innerHTML = `<span>正在按“${esc(q)}”筛选 · 命中 ${hit} 条</span><button type="button" data-filter-clear>清除筛选</button>`;
 }
 
 /* 重播一次入场动画：先摘掉 class 触发 reflow，再加回去，播完自动摘除 */
@@ -2042,7 +2074,22 @@ function bind() {
     openSheet(null, { date: ymd(S.selected) });
   });
 
-  $("#searchInput").addEventListener("input", (ev) => {
+  // 浏览器自动填充 / 密码管理器会把账号名直接塞进这个搜索框，
+  // 一旦 S.q 变成账号名，所有日程都会被过滤掉——看着就像"日程全没了"。
+  // 所以：没被用户点过就冒出来的值，一律还原。
+  const qInput = $("#searchInput");
+  qInput.addEventListener("focus", () => {
+    qInput.dataset.touched = "1";
+  });
+  qInput.addEventListener("input", (ev) => {
+    if (qInput.dataset.touched !== "1") {
+      qInput.value = "";
+      if (S.q) {
+        S.q = "";
+        render();
+      }
+      return;
+    }
     S.q = ev.target.value;
     render();
   });
@@ -2484,6 +2531,10 @@ async function boot() {
     S.bosses = bosses || [];
     renderOperator();
     await loadEvents();
+    // 清掉可能被浏览器自动填充塞进来的搜索词，避免一进页面就被筛成空
+    const qReset = $("#searchInput");
+    if (qReset) qReset.value = "";
+    S.q = "";
     render();
     await loadLogs();
     renderLogs();
