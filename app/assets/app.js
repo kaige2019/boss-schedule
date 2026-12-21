@@ -405,6 +405,8 @@ async function loadEvents() {
     if (seq !== S._loadSeq) return;
     S.events = Array.isArray(data) ? data : [];
     S.loaded = true;
+    // 记下这次到底覆盖到哪一段，点击日期时据此判断要不要补取
+    S._range = [from, to];
     // 1.17.0：条数顶到上限时说一声，别让人以为日程丢了
     if (S.events.length >= limit) {
       toast(`这段时间日程超过 ${limit} 条，只显示了前 ${limit} 条，请缩小范围或先搜索`);
@@ -1016,88 +1018,6 @@ async function moveToDay(id, key) {
   }
 }
 
-/* ───────────── 临近开始提醒（5 分钟内，10 秒自动关） ───────────── */
-
-const REMIND_AHEAD_MS = 5 * 60 * 1000;
-const remindedIds = new Set();
-
-function showSoonPopup(list) {
-  if (!list.length) return;
-  const scrim = document.createElement("div");
-  scrim.className = "pp-scrim";
-  const rows = list
-    .slice(0, 8)
-    .map((e) => {
-      const d = new Date(e.start_at);
-      const mins = Math.max(1, Math.round((d.getTime() - Date.now()) / 60000));
-      const c = (CATS[e.category] || CATS.other).c;
-      return `<div class="pp-row" style="--c:${esc(c)}">
-        <i></i>
-        <b>${hm(d)} · ${mins} 分钟后</b>
-        <span>${esc(e.title)}</span>
-        <em>${esc(e.created_by || "")}</em>
-      </div>`;
-    })
-    .join("");
-  scrim.innerHTML = `<div class="pp-box" role="dialog" aria-label="日程即将开始">
-    <div class="pp-head"><b>${list.length} 条日程 5 分钟内开始</b><button type="button" class="pp-x" id="ppOk">关闭</button></div>
-    <div class="pp-list">${rows}${list.length > 8 ? `<div class="pp-more">还有 ${list.length - 8} 条…</div>` : ""}</div>
-    <div class="pp-foot"><span id="ppLeft">10</span> 秒后自动关闭</div>
-  </div>`;
-  document.body.appendChild(scrim);
-
-  // 页面在后台时补一条系统通知，免得看不见弹窗
-  try {
-    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-      const first = list[0];
-      const d0 = new Date(first.start_at);
-      const n = new Notification("日程即将开始", {
-        body: `${hm(d0)} ${first.title}${list.length > 1 ? ` 等 ${list.length} 条` : ""}`,
-        tag: "bs-soon",
-        renotify: true,
-      });
-      n.onclick = () => { window.focus(); n.close(); };
-    }
-  } catch (_) { /* 通知被拒就只弹页面弹窗 */ }
-
-  let left = 10;
-  const leftEl = scrim.querySelector("#ppLeft");
-  const timer = setInterval(() => {
-    left -= 1;
-    if (leftEl) leftEl.textContent = String(Math.max(0, left));
-    if (left <= 0) stop();
-  }, 1000);
-  function stop() {
-    clearInterval(timer);
-    scrim.remove();
-  }
-  scrim.querySelector("#ppOk").addEventListener("click", stop);
-  scrim.addEventListener("click", (ev) => {
-    if (ev.target === scrim) stop();
-  });
-}
-
-async function checkUpcoming() {
-  try {
-    const now = new Date();
-    const to = new Date(now.getTime() + REMIND_AHEAD_MS);
-    const list = await api(
-      `/api/schedules?from=${encodeURIComponent(now.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=60`
-    );
-    const soon = (list || [])
-      .filter((e) => {
-        if (!e || e.status === "done" || e.status === "canceled") return false;
-        const s = new Date(e.start_at).getTime();
-        if (!Number.isFinite(s)) return false;
-        return s > now.getTime() && s - now.getTime() <= REMIND_AHEAD_MS && !remindedIds.has(String(e.id));
-      })
-      .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
-    if (!soon.length) return;
-    soon.forEach((e) => remindedIds.add(String(e.id)));
-    showSoonPopup(soon);
-  } catch (_) { /* 提醒失败不影响主流程 */ }
-}
-
 /* ───────────── 手机访问地址与二维码 ───────────── */
 
 function drawQr(url) {
@@ -1224,6 +1144,18 @@ function replayAnim(el, cls, ttl = 460) {
 async function refresh() {
   await loadEvents();
   render();
+}
+
+/* 点到的日期如果不在当前已取数的范围内，先把范围挪过去再取一次，
+   否则会出现「点了一下别的日期，日程就全不见了」 */
+async function ensureDayLoaded(date) {
+  const d = startOfDay(date);
+  const r = S._range;
+  if (S.loaded && r && d >= r[0] && d < r[1]) return false;
+  S.cursor = d;
+  S.selected = d;
+  await loadEvents();
+  return true;
 }
 
 /* ───────────── 当天浮层 ───────────── */
@@ -1569,9 +1501,11 @@ async function save(ev) {
       toast(`提醒：这一天已经有同名日程「${saved.title}」（${t}）`);
     }
     closeSheet();
+    // 先定位到这条日程那天，再按那一天的范围取数——顺序反了会出现
+    // 「保存完看不见、刷新才出来」（跨月新建时尤其明显）
+    const target = new Date((saved && saved.start_at) || payload.start_at);
+    jumpToDate(target);
     await refresh();
-    // 保存后把日历和右栏都切到这条日程那天，避免“保存了但看不见”
-    jumpToDate(new Date((saved && saved.start_at) || payload.start_at));
     await loadLogs();
     renderLogs();
   } catch (err) {
@@ -2304,7 +2238,7 @@ function bind() {
   });
 
   const board = $("#board");
-  board.addEventListener("click", (ev) => {
+  board.addEventListener("click", async (ev) => {
     const open = ev.target.closest("[data-open]");
     if (open) {
       const item = S.events.find((x) => x.id === Number(open.dataset.open));
@@ -2331,6 +2265,16 @@ function bind() {
     const cell = ev.target.closest(".day[data-date]");
     if (cell) {
       S.selected = parseDate(cell.dataset.date);
+      // 这一格不在已取数的范围里（多半是月视图首尾那些上/下月的日期）：
+      // 先把范围挪到那天重新取数再画，否则会出现「点一下别的日期，日程全没了」
+      const moved = await ensureDayLoaded(S.selected);
+      if (moved) {
+        render();
+        const again = document.querySelector(`.day[data-date="${ymd(S.selected)}"]`);
+        if (again) again.classList.add("sel");
+        applyPanelTab();
+        return;
+      }
       if (S.view === "month" && cell.dataset.date) {
         if (window.innerWidth <= 760) {
           render();
@@ -2543,12 +2487,6 @@ async function boot() {
     render();
     await loadLogs();
     renderLogs();
-    checkUpcoming();
-    // 20 秒一次，5 分钟窗口不会漏；切回页面时立刻再查一遍
-    setInterval(checkUpcoming, 20 * 1000);
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) checkUpcoming();
-    });
     // 别人在自己电脑或手机上加了日程，这边每分钟自动同步一次，不用手动刷新页面
     setInterval(async () => {
       if (!document.getElementById("sheet").hidden || S.editing) return; // 正在编辑不打断
@@ -2560,16 +2498,6 @@ async function boot() {
         S._quiet = false;
       }
     }, 60 * 1000);
-    // 用户第一次点击时申请一次系统通知权限（弹窗在后台也能提醒）
-    document.addEventListener(
-      "click",
-      () => {
-        try {
-          if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-        } catch (_) { /* 忽略 */ }
-      },
-      { once: true }
-    );
   } catch (err) {
     $("#board").innerHTML = `<p class="empty">${esc(
       err.status === 401 ? "没有访问权限，请从 DooTask 打开这个应用" : err.message || "加载失败"
