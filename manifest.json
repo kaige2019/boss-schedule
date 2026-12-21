@@ -1,5 +1,5 @@
 {
-  "version": "1.17.1",
+  "version": "1.17.2",
   "files": [
     {
       "remote": "app/index.html",
@@ -40,6 +40,22 @@
     {
       "remote": "app/logs.html",
       "local": "app/public/logs.html"
+    },
+    {
+      "remote": "app/assets/logo.svg",
+      "local": "app/public/assets/logo.svg"
+    },
+    {
+      "remote": "app/assets/favicon-32.png",
+      "local": "app/public/assets/favicon-32.png"
+    },
+    {
+      "remote": "app/assets/apple-touch-icon.png",
+      "local": "app/public/assets/apple-touch-icon.png"
+    },
+    {
+      "remote": "老板日程.ico",
+      "local": "老板日程.ico"
     }
   ]
 }
