@@ -2944,3 +2944,158 @@ html.accent-swap *::after { transition: none !important; }
 @media (max-width: 760px) {
   .filter-tip { margin: 0 12px 8px; font-size: 12px; }
 }
+
+/* ───────────── 到点提醒弹窗 ───────────── */
+.due-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  background: rgba(0, 0, 0, .26);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.due-scrim.on { opacity: 1; }
+
+.due-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 97;
+  width: min(352px, calc(100vw - 36px));
+  padding: 16px 18px 14px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.96);
+  transition: opacity .18s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
+  overflow: hidden;
+}
+.due-card.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+.due-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.due-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--red);
+}
+.due-clock {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.due-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.due-count b { font-weight: 600; color: var(--text); }
+.due-count i { font-style: normal; margin-left: 1px; }
+.due-x {
+  border: 0;
+  background: transparent;
+  color: var(--text2);
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 0 2px 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.due-x:hover { color: var(--text); }
+
+.due-body { padding: 10px 0 12px; }
+.due-body h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  word-break: break-word;
+}
+.due-body p {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text2);
+}
+
+.due-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.due-btn {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  background: var(--red);
+  color: #fff;
+  transition: filter .15s ease;
+}
+.due-btn:hover { filter: brightness(.95); }
+.due-btn.ghost {
+  background: var(--field);
+  color: var(--text);
+}
+
+.due-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--red);
+  display: block;
+  transform-origin: left center;
+  transform: scaleX(1);
+}
+@keyframes dueBarRun {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (max-width: 760px) {
+  .due-card { padding: 14px 16px 12px; border-radius: 16px; }
+  .due-body h3 { font-size: 16px; }
+}
+
+/* 设置里的开关 */
+.sp-toggle { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.sp-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.sp-toggle i {
+  width: 40px;
+  height: 23px;
+  border-radius: 999px;
+  background: var(--seg);
+  position: relative;
+  transition: background .18s ease;
+}
+.sp-toggle i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .22);
+  transition: transform .18s cubic-bezier(.3, 1.4, .5, 1);
+}
+.sp-toggle input:checked + i { background: var(--red); }
+.sp-toggle input:checked + i::after { transform: translateX(17px); }
+.sp-toggle input:focus-visible + i { outline: 2px solid var(--red); outline-offset: 2px; }

@@ -1163,6 +1163,120 @@ function renderFilterTip() {
   tip.innerHTML = `<span>正在按“${esc(q)}”筛选 · 命中 ${hit} 条</span><button type="button" data-filter-clear>清除筛选</button>`;
 }
 
+/* ───────────── 到点提醒（页面内弹窗，带倒计时） ───────────── */
+
+const DUE = { on: true, secs: 10 };
+const dueDone = new Set(); // 已提醒过的「id@开始时间」，同一场不会重复弹
+let dueTimer = null;
+
+function loadDuePref() {
+  try {
+    const raw = localStorage.getItem("bs_due");
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s && typeof s.on === "boolean") DUE.on = s.on;
+    if (s && Number.isFinite(s.secs)) DUE.secs = Math.min(60, Math.max(3, Math.round(s.secs)));
+  } catch (_) { /* 存坏了就用默认值 */ }
+}
+
+function saveDuePref() {
+  try { localStorage.setItem("bs_due", JSON.stringify(DUE)); } catch (_) {}
+}
+
+function renderDuePref() {
+  const on = $("#dueOn");
+  if (on) on.checked = DUE.on;
+  const v = $("#vDue");
+  if (v) v.textContent = DUE.secs;
+}
+
+function dueKey(e) {
+  return e.id + "@" + e.start_at;
+}
+
+/* 每 10 秒扫一次：只认 2 分钟内刚开始的、非全天、未完成/未取消的日程 */
+function checkDue() {
+  if (!DUE.on || S.editing) return;
+  const card = $("#dueCard");
+  if (card && !card.hidden) return;
+  const now = Date.now();
+  const hit = (S.events || []).find((e) => {
+    if (!e.start_at || e.all_day) return false;
+    if (e.status === "done" || e.status === "canceled") return false;
+    if (dueDone.has(dueKey(e))) return false;
+    const st = new Date(e.start_at).getTime();
+    return st <= now && now - st < 120000;
+  });
+  if (hit) showDue(hit);
+}
+
+function showDue(ev) {
+  const card = $("#dueCard");
+  const scrim = $("#dueScrim");
+  if (!card || !scrim) return;
+  dueDone.add(dueKey(ev));
+  card.dataset.id = ev.id;
+  card.dataset.start = ev.start_at;
+  const clock = $("#dueClock");
+  if (clock) {
+    const s = hm(new Date(ev.start_at));
+    clock.textContent = ev.end_at ? `${s}–${hm(new Date(ev.end_at))}` : s;
+  }
+  const title = $("#dueTitle");
+  if (title) title.textContent = ev.title || "未命名日程";
+  const meta = $("#dueMeta");
+  const extra = [ev.place, ev.attendees].filter(Boolean).join(" · ");
+  if (meta) {
+    meta.textContent = extra;
+    meta.hidden = !extra;
+  }
+  scrim.hidden = false;
+  card.hidden = false;
+  requestAnimationFrame(() => {
+    scrim.classList.add("on");
+    card.classList.add("on");
+  });
+  startDueCountdown();
+}
+
+function startDueCountdown() {
+  const left = $("#dueLeft");
+  const bar = $("#dueBar");
+  const total = Math.min(60, Math.max(3, DUE.secs || 10));
+  let remain = total;
+  if (left) left.textContent = remain;
+  if (bar) {
+    bar.style.animation = "none";
+    void bar.offsetWidth; // 强制重排，让动画每次都从头播
+    bar.style.animation = `dueBarRun ${total}s linear forwards`;
+  }
+  clearInterval(dueTimer);
+  dueTimer = setInterval(() => {
+    remain -= 1;
+    if (left) left.textContent = Math.max(0, remain);
+    if (remain <= 0) hideDue();
+  }, 1000);
+}
+
+function hideDue() {
+  clearInterval(dueTimer);
+  dueTimer = null;
+  const card = $("#dueCard");
+  const scrim = $("#dueScrim");
+  if (card) {
+    card.classList.remove("on");
+    setTimeout(() => {
+      if (card && !card.classList.contains("on")) card.hidden = true;
+    }, 200);
+  }
+  if (scrim) {
+    scrim.classList.remove("on");
+    setTimeout(() => {
+      if (scrim && !scrim.classList.contains("on")) scrim.hidden = true;
+    }, 200);
+  }
+}
+
 /* 重播一次入场动画：先摘掉 class 触发 reflow，再加回去，播完自动摘除 */
 function replayAnim(el, cls, ttl = 460) {
   if (!el) return;
@@ -1986,6 +2100,7 @@ function openSetPanel() {  const panel = $("#setPanel");
   if (!panel) return;
   panel.hidden = false;
   applySetPane(S.setPane);
+  renderDuePref();
   loadNet();
   loadFeed();
   loadLogs().then(renderLogs);
@@ -2104,6 +2219,44 @@ function bind() {
     setTimeout(() => {
       if (!$("#searchInput").value) $("#searchBox").classList.remove("open");
     }, 160);
+  });
+
+  const dueCardEl = $("#dueCard");
+  if (dueCardEl) {
+    const okBtn = $("#dueOk");
+    const xBtn = $("#dueX");
+    const scrimEl = $("#dueScrim");
+    const openBtn = $("#dueOpen");
+    if (okBtn) okBtn.addEventListener("click", hideDue);
+    if (xBtn) xBtn.addEventListener("click", hideDue);
+    if (scrimEl) scrimEl.addEventListener("click", hideDue);
+    if (openBtn) {
+      openBtn.addEventListener("click", () => {
+        const id = Number(dueCardEl.dataset.id);
+        hideDue();
+        const item = (S.events || []).find((x) => x.id === id);
+        if (item) openSheet(item);
+      });
+    }
+  }
+  const dueOnEl = $("#dueOn");
+  if (dueOnEl) {
+    renderDuePref();
+    dueOnEl.addEventListener("change", () => {
+      DUE.on = dueOnEl.checked;
+      saveDuePref();
+      if (DUE.on) checkDue();
+    });
+  }
+  $$("[data-due]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const step = Number(btn.dataset.due) || 0;
+      DUE.secs = Math.min(60, Math.max(3, (DUE.secs || 10) + step));
+      saveDuePref();
+      renderDuePref();
+      const card = $("#dueCard");
+      if (card && !card.hidden) startDueCountdown();
+    });
   });
 
   bindExportMenu();
@@ -2411,6 +2564,7 @@ function bind() {
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Escape") return;
+    if (!$("#dueCard").hidden) return void hideDue();
     if (!$("#setPanel").hidden) return void closeSetPanel();
     if (!sheet.hidden) return closeSheet();
     if (!$("#dayPopover").hidden) return closePopover();
@@ -2524,6 +2678,15 @@ async function boot() {
   await bootIdentity();
   renderOperator();
 
+  loadDuePref();
+  renderDuePref();
+  checkDue();
+  // 到点提醒：每 5 秒对一次表；标签页从后台回来时立刻补一次
+  setInterval(checkDue, 5 * 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkDue();
+  });
+  window.addEventListener("focus", checkDue);
   try {
     const [me, bosses] = await Promise.all([api("/api/me"), api("/api/bosses")]);
     if (me && me.user && me.user.name && !S.oper) S.oper = me.user.name;
