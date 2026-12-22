@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta name="app-version" content="1.19.0">
 <title>老板日程</title>
 <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/app.css?v=1134">
+<link rel="icon" href="./assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<link rel="stylesheet" href="./assets/app.css?v=1193">
 </head>
 <body>
 
@@ -14,6 +19,7 @@
   <main class="main">
     <div class="toolbar">
       <div class="seg" id="viewSeg" role="tablist" aria-label="视图">
+        <button type="button" data-view="dash" role="tab">看板</button>
         <button type="button" data-view="day" role="tab">日</button>
         <button type="button" data-view="week" role="tab">周</button>
         <button type="button" data-view="month" class="on" role="tab">月</button>
@@ -22,10 +28,14 @@
       <div class="toolbar-right">
         <div class="search" id="searchBox">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M10.5 10.5 14 14M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <input type="search" id="searchInput" placeholder="搜索" autocomplete="off" aria-label="搜索日程">
+          <input type="search" id="searchInput" name="boss-schedule-keyword" placeholder="搜索" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" aria-label="搜索日程">
         </div>
         <button class="tool-link gear" id="fsBtn" type="button" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
-        <button class="tool-link" id="exportBtn" type="button">导出</button>
+        <button class="tool-link" id="exportBtn" type="button" aria-haspopup="menu">导出</button>
+        <div class="popover export-menu" id="exportMenu" hidden role="menu">
+          <button type="button" data-export="xlsx" role="menuitem">导出 Excel<span>当前视图的时间范围</span></button>
+          <button type="button" data-export="ics" role="menuitem">导出 .ics<span>导进手机或其他日历</span></button>
+        </div>
         <div class="side-user" id="railUser"></div>
         <button class="plus lg" id="addBtn" type="button" aria-label="新建日程">＋</button>
       </div>
@@ -37,9 +47,9 @@
         <b id="clockTime">--:--</b><i id="clockSec">--</i><span id="clockMeta"></span>
       </div>
       <div class="nav">
-        <button class="navbtn" id="prevBtn" type="button" aria-label="上一段">‹</button>
+        <button class="navbtn wide" id="prevBtn" type="button" aria-label="上个月" title="上个月"><span class="caret">‹</span><span class="lbl">上月</span></button>
         <button class="navbtn txt" id="todayBtn" type="button">今天</button>
-        <button class="navbtn" id="nextBtn" type="button" aria-label="下一段">›</button>
+        <button class="navbtn wide" id="nextBtn" type="button" aria-label="下个月" title="下个月"><span class="lbl">下月</span><span class="caret">›</span></button>
       </div>
     </div>
 
@@ -60,7 +70,37 @@
 
 <div class="popover-scrim" id="spScrim" hidden></div>
 <div class="popover-scrim" id="popoverScrim" hidden></div>
+<div class="popover-scrim" id="scopeScrim" hidden></div>
 <div class="popover" id="dayPopover" hidden></div>
+
+<div class="due-scrim" id="dueScrim" hidden></div>
+<div class="due-card" id="dueCard" hidden role="alertdialog" aria-live="assertive" aria-labelledby="dueTitle">
+  <div class="due-head">
+    <span class="due-tag">到点提醒</span>
+    <span class="due-clock" id="dueClock">09:00</span>
+    <em class="due-count"><b id="dueLeft">10</b><i>s</i></em>
+    <button type="button" class="due-x" id="dueX" aria-label="关闭提醒">×</button>
+  </div>
+  <div class="due-body">
+    <h3 id="dueTitle">日程</h3>
+    <p id="dueMeta"></p>
+  </div>
+  <div class="due-foot">
+    <button type="button" class="due-btn ghost" id="dueOpen">查看详情</button>
+    <button type="button" class="due-btn" id="dueOk">知道了</button>
+  </div>
+  <i class="due-bar" id="dueBar"></i>
+</div>
+
+<div class="scope-pick" id="scopePick" hidden role="dialog" aria-label="修改重复日程">
+  <h2>改哪几条？</h2>
+  <div class="scope-list">
+    <button type="button" data-scope="single"><b>仅这一天</b><span>其他日期保持原样</span></button>
+    <button type="button" data-scope="future"><b>这一天及以后</b><span>前面已经发生的保留</span></button>
+    <button type="button" data-scope="all"><b>整个系列</b><span>所有日期一起改</span></button>
+  </div>
+  <button type="button" class="scope-cancel" id="scopeCancel">取消</button>
+</div>
 
   <div class="setpanel" id="setPanel" hidden role="dialog" aria-label="设置">
   <div class="sp-head"><b>设置</b><button type="button" id="setClose">完成</button></div>
@@ -68,11 +108,16 @@
     <nav class="sp-nav" id="spNav" role="tablist">
       <button type="button" class="sp-nav-item on" data-pane="display" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>日历显示</button>
       <button type="button" class="sp-nav-item" data-pane="net" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.6h2"/></svg>手机与局域网</button>
+      <button type="button" class="sp-nav-item" data-pane="push" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3a5 5 0 0 0-5 5v4l-2 3.5h14L17 12V8a5 5 0 0 0-5-5Z"/><path d="M9.8 19a2.4 2.4 0 0 0 4.4 0"/></svg>到点提醒</button>
       <button type="button" class="sp-nav-item" data-pane="logs" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h11"/></svg>操作记录<em class="sp-nav-em" id="spLogCount"></em></button>
       <button type="button" class="sp-nav-item" data-pane="account" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8.2" r="3.4"/><path d="M4.8 20c.7-3.6 3.7-5.6 7.2-5.6s6.5 2 7.2 5.6"/></svg>账号与密码</button>
     </nav>
     <div class="sp-content">
       <section class="sp-pane on" data-pane="display">
+        <div class="sp-row sp-theme">
+          <span class="sp-name">主题</span>
+          <div class="swatches" id="swatches" role="radiogroup" aria-label="主题色"></div>
+        </div>
         <div class="sp-row">
           <span class="sp-name">时钟</span>
           <div class="sp-step">
@@ -108,6 +153,16 @@
           </div>
           <select id="fEv" data-k="fontEv"></select>
         </div>
+        <div class="sp-row">
+          <span class="sp-name">弹窗</span>
+          <label class="sp-toggle"><input type="checkbox" id="dueOn" checked><i></i></label>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name">秒数</span>
+          <div class="sp-step">
+            <button type="button" data-due="-1">−</button><b id="vDue">10</b><button type="button" data-due="1">+</button>
+          </div>
+        </div>
         <button type="button" class="sp-reset" id="setReset">恢复默认</button>
       </section>
       <section class="sp-pane" data-pane="net">
@@ -116,6 +171,31 @@
           <div class="sp-net-row"><span>手机</span><b id="netLan">…</b></div>
           <div class="sp-qr"><div id="qrBox" class="qr-box"></div></div>
         </div>
+        <div class="sp-sec">手机日历</div>
+        <label class="sp-field"><span>订阅地址</span><input id="feedUrl" readonly></label>
+        <div class="sp-actions">
+          <button type="button" class="sp-btn" id="feedCopy">复制地址</button>
+          <button type="button" class="sp-btn" id="feedReset">重新生成</button>
+        </div>
+        <div class="sp-tip" id="feedMsg"></div>
+      </section>
+      <section class="sp-pane" data-pane="push">
+        <div class="sp-sec">到点推送到手机</div>
+        <label class="sp-field"><span>Webhook</span><input id="pushUrl" placeholder="企业微信 / 飞书 / 钉钉 机器人地址"></label>
+        <div class="sp-row">
+          <span class="sp-name">提前</span>
+          <input id="pushAhead" type="number" min="1" max="240" step="5" value="15" class="sp-num" aria-label="提前多少分钟">
+          <span class="sp-unit">分钟</span>
+        </div>
+        <div class="sp-row">
+          <span class="sp-name">开启推送</span>
+          <label class="switch"><input type="checkbox" id="pushOn"><i></i></label>
+        </div>
+        <div class="sp-actions">
+          <button type="button" class="sp-btn" id="pushTest">发一条测试</button>
+          <button type="button" class="sp-btn primary" id="pushSave">保存</button>
+        </div>
+        <div class="sp-tip" id="pushMsg"></div>
       </section>
       <section class="sp-pane" data-pane="logs">
         <div class="sp-log" id="spLog"></div>
@@ -140,9 +220,8 @@
 
 <form class="sheet" id="sheet" hidden novalidate>
   <div class="sheet-head">
-    <button class="link" type="button" id="cancelBtn">取消</button>
     <h2 id="sheetTitle">新日程</h2>
-    <button class="link strong" type="submit">完成</button>
+    <button class="x" type="button" id="cancelBtn" aria-label="关闭">×</button>
   </div>
 
   <div class="sheet-body">
@@ -163,12 +242,30 @@
         <input type="time" name="start" aria-label="开始时间">
         <em>–</em>
         <input type="time" name="end" aria-label="结束时间">
+        <span class="cross-day" id="crossDay" hidden>次日</span>
       </div>
     </div>
 
     <div class="field">
       <span>类别</span>
       <div class="chips" id="catChips"></div>
+    </div>
+
+    <div class="grid2">
+      <label class="field">
+        <span>重复</span>
+        <select name="recurrence" id="recSel">
+          <option value="">不重复</option>
+          <option value="daily">每天</option>
+          <option value="weekly">每周</option>
+          <option value="monthly">每月</option>
+          <option value="workday">每个工作日</option>
+        </select>
+      </label>
+      <label class="field" id="recUntilField" hidden>
+        <span>重复到</span>
+        <input type="date" name="recurrence_until" id="recUntil">
+      </label>
     </div>
 
     <div class="grid2">
@@ -209,10 +306,15 @@
     </div>
   </div>
 
+  <p class="conflict-tip" id="sheetConflict" hidden></p>
+
   <div class="sheet-foot">
-    <button class="danger" type="button" id="deleteBtn" hidden>删除日程</button>
+    <button class="btn danger-ghost" type="button" id="deleteBtn" hidden>删除</button>
+    <button class="btn danger-ghost" type="button" id="deleteSeriesBtn" hidden>删除整个系列</button>
     <div class="grow"></div>
     <span class="hint" id="sheetHint"></span>
+    <button class="btn ghost" type="button" id="cancelBtn2">取消</button>
+    <button class="btn primary" type="submit" id="saveBtn">添加</button>
   </div>
 </form>
 
@@ -220,7 +322,7 @@
 
 <script src="./assets/qrcode.js"></script>
 <script src="./assets/qrcode_UTF8.js"></script>
-<script type="module" src="./assets/app.js?v=1134"></script>
+<script type="module" src="./assets/app.js?v=1193"></script>
 </body>
 </html>
 
