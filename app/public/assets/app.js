@@ -2858,3 +2858,46 @@ async function boot() {
 
 boot();
 
+
+/* ───────────── 访客只读模式（未登录只看日程，新增/设置要登录） ───────────── */
+(function guestMode() {
+  let guest = false;
+  try { guest = sessionStorage.getItem("bs.guest") === "1"; } catch (_) {}
+  if (!guest) return;
+
+  const goLogin = () => {
+    const next = location.pathname.split("/").pop() ? location.pathname + location.search : "/";
+    location.href = "/login.html?manual=1&next=" + encodeURIComponent(next);
+  };
+
+  document.documentElement.classList.add("guest");
+
+  // 右上角用户区改成「登录」
+  const chip = document.getElementById("railUser");
+  const paint = () => {
+    if (!chip || chip.querySelector("#guestLoginBtn")) return;
+    chip.innerHTML = '<button type="button" class="tool-link" id="guestLoginBtn" title="登录后可新增或修改日程">登录</button>';
+    const b = document.getElementById("guestLoginBtn");
+    if (b) b.addEventListener("click", (e) => { e.stopPropagation(); goLogin(); });
+  };
+  paint();
+  if (chip) new MutationObserver(paint).observe(chip, { childList: true, subtree: true });
+
+  // 新增 / 设置 / 编辑 / 更多 / 添加入口一律先登录
+  const BLOCKED = "#addBtn, #fsBtn, #arpAdd, [data-open], [data-more], [data-add]";
+  document.addEventListener("click", (e) => {
+    const hit = e.target.closest(BLOCKED);
+    if (!hit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    goLogin();
+  }, true);
+  document.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".day, .board, .arp")) { e.preventDefault(); goLogin(); }
+  }, true);
+  document.addEventListener("dragstart", (e) => { e.preventDefault(); goLogin(); }, true);
+  document.addEventListener("keydown", (e) => {
+    const k = (e.key || "").toLowerCase();
+    if ((k === "n" && !e.ctrlKey && !e.metaKey) || (k === "insert" && !e.ctrlKey)) { e.preventDefault(); goLogin(); }
+  }, true);
+})();

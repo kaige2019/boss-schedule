@@ -286,6 +286,11 @@
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {
           if (res.ok) {
+            // 自动登录进来的是「访客只读」会话；手动登录才是本人身份
+            try {
+              if (!reg && autoLoginRunning) sessionStorage.setItem("bs.guest", "1");
+              else sessionStorage.removeItem("bs.guest");
+            } catch (_) {}
             if (!reg && !autoLoginRunning) rmSave(username, password);
             try { localStorage.removeItem(AUTO_OFF); } catch (_) {}
             var next = new URLSearchParams(location.search).get("next");
