@@ -179,7 +179,7 @@
   </label>
 
   <label class="rm" id="rmField">
-    <input type="checkbox" id="remember">
+    <input type="checkbox" id="remember" checked>
     <span>记住密码</span>
     <em>本机浏览器保存，公用电脑别勾</em>
   </label>
@@ -253,6 +253,11 @@
     msg.textContent = text || "";
     btn.disabled = false;
     btn.textContent = mode === "register" ? "注册并登录" : "登录";
+    if (autoLoginRunning) {
+      autoLoginRunning = false;
+      if (!autoHasSaved) { try { localStorage.setItem(AUTO_OFF, "1"); } catch (_) {} }
+      msg.textContent = "自动登录没成功，请手动输入账号和密码";
+    }
   }
 
   form.addEventListener("submit", function (ev) {
@@ -281,7 +286,8 @@
       .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {
           if (res.ok) {
-            if (!reg) rmSave(username, password);
+            if (!reg && !autoLoginRunning) rmSave(username, password);
+            try { localStorage.removeItem(AUTO_OFF); } catch (_) {}
             var next = new URLSearchParams(location.search).get("next");
             location.replace(next && next.charAt(0) === "/" ? next : "/");
             return;
@@ -293,6 +299,49 @@
         fail(err.message || "网络异常，服务可能没启动");
       });
   });
+
+  // ── 开门即进：已经登录就直接进日程；没登录就用记住的账号（或默认账号）自动登录 ──
+  var AUTO_OFF = "bs.noauto";     // 默认账号自动登录失败过一次就不再硬试
+  var autoLoginRunning = false;
+  var autoHasSaved = false;
+
+  function nextTarget() {
+    var next = new URLSearchParams(location.search).get("next");
+    return next && next.charAt(0) === "/" ? next : "/";
+  }
+
+  function autoLogin(u, p) {
+    autoLoginRunning = true;
+    uInput.value = u;
+    pInput.value = p;
+    msg.textContent = "正在进入…";
+    btn.disabled = true;
+    btn.textContent = "正在进入…";
+    var ev = new Event("submit", { cancelable: true, bubbles: true });
+    form.dispatchEvent(ev);
+  }
+
+  (function doorOpen() {
+    // 带了 ?manual=1（或 #manual）就是明确要手动登录，不自动
+    if (/(^|[?&])manual=1/.test(location.search) || location.hash === "#manual") return;
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(RM_KEY) || "null"); } catch (_) {}
+    autoHasSaved = !!(saved && saved.u && saved.p);
+
+    // 已经登录（比如从别的页面退回来）就直接进，不重登、不换身份
+    fetch("/api/me", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (me) {
+        if (me && me.user) { location.replace(nextTarget()); return; }
+        if (autoHasSaved) { autoLogin(saved.u, saved.p); return; }
+        if (localStorage.getItem(AUTO_OFF) === "1") return;   // 之前默认账号没进去，就不再自动试
+        autoLogin("admin", "888888");
+      })
+      .catch(function () {
+        if (autoHasSaved) autoLogin(saved.u, saved.p);
+      });
+  })();
 })();
 </script>
 </body>

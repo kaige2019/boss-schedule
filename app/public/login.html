@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>登录 · 老板日程</title>
+<link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="./assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --text: #1c1c1e;
+    --text2: #6b6b70;
+    --text3: #9a9aa0;
+    --line: rgba(60, 60, 67, .14);
+    --field: rgba(118, 118, 128, .12);
+    --red: #c8282f;
+    --hover: rgba(120, 120, 128, .10);
+    --shadow: 0 18px 40px rgba(0, 0, 0, .10), 0 2px 8px rgba(0, 0, 0, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --card: #242426;
+      --text: #f2f2f4;
+      --text2: #a3a3a8;
+      --text3: #7c7c82;
+      --line: rgba(255, 255, 255, .12);
+      --field: rgba(255, 255, 255, .08);
+      --red: #e0444b;
+      --hover: rgba(255, 255, 255, .08);
+      --shadow: 0 18px 40px rgba(0, 0, 0, .45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    width: min(380px, 100%);
+    padding: 30px 28px 26px;
+    background: var(--card);
+    border: .5px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .brand img { width: 30px; height: 30px; }
+  .brand b { font-size: 17px; letter-spacing: .2px; }
+  .sub { margin: 0 0 22px; color: var(--text2); font-size: 12.5px; }
+  label { display: block; margin-bottom: 14px; }
+  label span { display: block; margin-bottom: 6px; font-size: 12.5px; color: var(--text2); }
+  input {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border: .5px solid var(--line);
+    border-radius: 11px;
+    background: var(--field);
+    color: var(--text);
+    font: inherit;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--red);
+    background: var(--card);
+  }
+  button[type="submit"] {
+    width: 100%;
+    height: 44px;
+    margin-top: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--red);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s ease, transform .06s ease;
+  }
+  button[type="submit"]:hover { filter: brightness(1.06); }
+  button[type="submit"]:active { transform: translateY(1px); }
+  button[type="submit"][disabled] { opacity: .6; cursor: default; }
+  .seg {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    margin-bottom: 20px;
+    background: var(--field);
+    border-radius: 11px;
+  }
+  .seg button {
+    flex: 1;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .seg button.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  }
+  .card [hidden] { display: none !important; }
+  .rm {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    margin: 2px 0 14px;
+    font-size: 12.5px;
+    color: var(--text2);
+    cursor: pointer;
+    user-select: none;
+  }
+  .rm input { width: 15px; height: 15px; margin: 0; accent-color: var(--red, #d33); cursor: pointer; }
+  .rm em { font-style: normal; font-size: 11px; color: var(--text3); margin-left: auto; }
+
+  .msg {
+    min-height: 20px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--red);
+    text-align: center;
+  }
+  .foot {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: .5px solid var(--line);
+    color: var(--text3);
+    font-size: 11.5px;
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<form class="card" id="loginForm" novalidate>
+  <div class="brand">
+    <img src="./assets/logo.svg" alt="">
+    <b>老板日程</b>
+  </div>
+  <p class="sub">本地版 · 登录后即可给老板安排日程</p>
+
+  <div class="seg" id="modeSeg">
+    <button type="button" class="on" data-mode="login">登录</button>
+    <button type="button" data-mode="register">注册账号</button>
+  </div>
+
+  <label>
+    <span>账号</span>
+    <input id="username" name="username" autocomplete="username" required placeholder="2–20 位，别带空格">
+  </label>
+  <label>
+    <span>密码</span>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+  </label>
+  <label id="pw2Field" hidden>
+    <span>确认密码</span>
+    <input id="password2" type="password" autocomplete="new-password">
+  </label>
+
+  <label class="rm" id="rmField">
+    <input type="checkbox" id="remember" checked>
+    <span>记住密码</span>
+    <em>本机浏览器保存，公用电脑别勾</em>
+  </label>
+
+  <button type="submit" id="submitBtn">登录</button>
+  <div class="msg" id="msg" role="alert"></div>
+
+  <div class="foot" id="footLogin">
+    首次使用的默认账号 admin / 密码 888888<br>第一次来请点上面的「注册账号」，注册完就能排日程
+  </div>
+  <div class="foot" id="footRegister" hidden>
+    注册后自动登录，日程是同一份，所有人都能看到<br>改密码、退出登录在「设置 → 账号与密码」里
+  </div>
+</form>
+
+<script>
+(function () {
+  var form = document.getElementById("loginForm");
+  var btn = document.getElementById("submitBtn");
+  var msg = document.getElementById("msg");
+  var mode = "login";
+  var pw2Field = document.getElementById("pw2Field");
+  var footLogin = document.getElementById("footLogin");
+  var footRegister = document.getElementById("footRegister");
+  var rmField = document.getElementById("rmField");
+  var rmBox = document.getElementById("remember");
+  var RM_KEY = "bs.remember";
+  var uInput = document.getElementById("username");
+  var pInput = document.getElementById("password");
+
+  // 读回上次记住的账号密码
+  try {
+    var saved = JSON.parse(localStorage.getItem(RM_KEY) || "null");
+    if (saved && saved.u) {
+      uInput.value = saved.u;
+      pInput.value = saved.p || "";
+      rmBox.checked = !!saved.p;
+    }
+  } catch (_) {}
+
+  function rmSave(u, p) {
+    try {
+      if (rmBox.checked) localStorage.setItem(RM_KEY, JSON.stringify({ u: u, p: p }));
+      else localStorage.removeItem(RM_KEY);
+    } catch (_) {}
+  }
+
+
+  document.querySelectorAll("#modeSeg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      mode = b.dataset.mode;
+      document.querySelectorAll("#modeSeg button").forEach(function (x) {
+        x.classList.toggle("on", x === b);
+      });
+      var reg = mode === "register";
+      pw2Field.hidden = !reg;
+      rmField.hidden = reg;
+      footLogin.hidden = reg;
+      footRegister.hidden = !reg;
+      btn.textContent = reg ? "注册并登录" : "登录";
+      document.getElementById("password").setAttribute("autocomplete", reg ? "new-password" : "current-password");
+      msg.textContent = "";
+      document.getElementById("username").focus();
+    });
+  });
+  if (/register/.test(location.search + location.hash)) {
+    document.querySelector('#modeSeg button[data-mode="register"]').click();
+  }
+
+  function fail(text) {
+    msg.textContent = text || "";
+    btn.disabled = false;
+    btn.textContent = mode === "register" ? "注册并登录" : "登录";
+    if (autoLoginRunning) {
+      autoLoginRunning = false;
+      if (!autoHasSaved) { try { localStorage.setItem(AUTO_OFF, "1"); } catch (_) {} }
+      msg.textContent = "自动登录没成功，请手动输入账号和密码";
+    }
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var username = document.getElementById("username").value.trim();
+    var password = document.getElementById("password").value;
+    if (!username || !password) return fail("请填写账号和密码");
+
+    var reg = mode === "register";
+    if (reg) {
+      if (username.length < 2 || username.length > 20) return fail("账号 2–20 位");
+      if (password.length < 6) return fail("密码至少 6 位");
+      if (password !== document.getElementById("password2").value) return fail("两次输入的密码不一样");
+    }
+
+    btn.disabled = true;
+    btn.textContent = reg ? "注册中…" : "登录中…";
+    msg.textContent = "";
+
+    fetch(reg ? "/api/register" : "/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ username: username, password: password }),
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (res.ok) {
+            if (!reg && !autoLoginRunning) rmSave(username, password);
+            try { localStorage.removeItem(AUTO_OFF); } catch (_) {}
+            var next = new URLSearchParams(location.search).get("next");
+            location.replace(next && next.charAt(0) === "/" ? next : "/");
+            return;
+          }
+          throw new Error(body.message || (reg ? "注册失败" : "登录失败"));
+        });
+      })
+      .catch(function (err) {
+        fail(err.message || "网络异常，服务可能没启动");
+      });
+  });
+
+  // ── 开门即进：已经登录就直接进日程；没登录就用记住的账号（或默认账号）自动登录 ──
+  var AUTO_OFF = "bs.noauto";     // 默认账号自动登录失败过一次就不再硬试
+  var autoLoginRunning = false;
+  var autoHasSaved = false;
+
+  function nextTarget() {
+    var next = new URLSearchParams(location.search).get("next");
+    return next && next.charAt(0) === "/" ? next : "/";
+  }
+
+  function autoLogin(u, p) {
+    autoLoginRunning = true;
+    uInput.value = u;
+    pInput.value = p;
+    msg.textContent = "正在进入…";
+    btn.disabled = true;
+    btn.textContent = "正在进入…";
+    var ev = new Event("submit", { cancelable: true, bubbles: true });
+    form.dispatchEvent(ev);
+  }
+
+  (function doorOpen() {
+    // 带了 ?manual=1（或 #manual）就是明确要手动登录，不自动
+    if (/(^|[?&])manual=1/.test(location.search) || location.hash === "#manual") return;
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(RM_KEY) || "null"); } catch (_) {}
+    autoHasSaved = !!(saved && saved.u && saved.p);
+
+    // 已经登录（比如从别的页面退回来）就直接进，不重登、不换身份
+    fetch("/api/me", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (me) {
+        if (me && me.user) { location.replace(nextTarget()); return; }
+        if (autoHasSaved) { autoLogin(saved.u, saved.p); return; }
+        if (localStorage.getItem(AUTO_OFF) === "1") return;   // 之前默认账号没进去，就不再自动试
+        autoLogin("admin", "888888");
+      })
+      .catch(function () {
+        if (autoHasSaved) autoLogin(saved.u, saved.p);
+      });
+  })();
+})();
+</script>
+</body>
+</html>
