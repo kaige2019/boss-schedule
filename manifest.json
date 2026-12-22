@@ -1,5 +1,5 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.2",
   "files": [
     {
       "remote": "app/index.html",
@@ -56,6 +56,18 @@
     {
       "remote": "老板日程.ico",
       "local": "老板日程.ico"
+    },
+    {
+      "remote": "打开老板日程.exe",
+      "local": "打开老板日程.exe"
+    },
+    {
+      "remote": "老板日程_bmp.ico",
+      "local": "老板日程_bmp.ico"
+    },
+    {
+      "remote": "打开管理面板.vbs",
+      "local": "打开管理面板.vbs"
     }
   ]
 }

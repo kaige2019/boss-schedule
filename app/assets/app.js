@@ -372,6 +372,16 @@ function eventsByDay(list) {
 }
 
 function rangeOf(view, cursor) {
+  if (view === "dash") {
+    // 看板要同时看得到「本月」和「未来 7 天」，取两者的并集
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth(), 1);
+    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const from = startOfWeek(first);
+    const monthEnd = addDays(startOfWeek(last), 7);
+    const ahead = addDays(startOfDay(now), 15);
+    return [from, monthEnd > ahead ? monthEnd : ahead];
+  }
   if (view === "week") {
     const s0 = startOfWeek(cursor);
     return [s0, addDays(s0, 7)];
@@ -938,6 +948,105 @@ function renderWeekAgenda(days) {
   return `<div class="list">${html}</div>`;
 }
 
+/* ───────────── 看板：首页总览 ───────────── */
+
+function renderDash() {
+  const now = new Date();
+  const today = startOfDay(now);
+  const todayKey = ymd(today);
+  const byDay = eventsByDay(visibleEvents());
+  const list = S.events.filter((e) => !e._cont && !(e.boss_id && S.hidden.has(e.boss_id)));
+  const q = S.q.trim().toLowerCase();
+  const shown = q
+    ? list.filter((e) =>
+        [e.title, e.place, e.attendees, e.note].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
+      )
+    : list;
+
+  const todays = (byDay.get(todayKey) || []).filter((e) => !e._cont);
+  const inRange = (e, a, b) => {
+    const s = new Date(e.start_at);
+    return s >= a && s < b;
+  };
+  const wkStart = startOfWeek(today);
+  const week = shown.filter((e) => inRange(e, wkStart, addDays(wkStart, 7)));
+  const mStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const mEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+  const month = shown.filter((e) => inRange(e, mStart, mEnd));
+  const pending = month.filter((e) => e.status === "pending").length;
+
+  const upcoming = shown
+    .filter((e) => e.status !== "canceled" && e.status !== "done")
+    .filter((e) => new Date(e.start_at).getTime() >= Date.now())
+    .sort((a, b) => new Date(a.start_at) - new Date(b.start_at))[0];
+
+  const rows = todays
+    .slice()
+    .sort((a, b) => Number(b.all_day) - Number(a.all_day) || new Date(a.start_at) - new Date(b.start_at))
+    .map((e) => {
+      const cat = CATS[e.category] || CATS.other;
+      const time = e.all_day ? "全天" : hm(new Date(e.start_at)) + (e.end_at ? "–" + hm(new Date(e.end_at)) : "");
+      const meta = [e.place, e.attendees].filter(Boolean).join(" · ");
+      const off = e.status === "done" || e.status === "canceled";
+      return `<button type="button" class="drow${off ? " off" : pastCls(e)}" data-open="${e.id}" style="--c:${cat.c}">
+        <span class="dt">${esc(time)}</span>
+        <span class="dti">${esc(e.title)}${e.status === "pending" ? '<em class="dp">待确认</em>' : ""}</span>
+        ${meta ? `<span class="dpl">${esc(meta)}</span>` : ""}
+      </button>`;
+    })
+    .join("");
+
+  const nextDays = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1));
+  const counts = nextDays.map((d) => (byDay.get(ymd(d)) || []).length);
+  const maxC = Math.max(1, ...counts);
+  const bars = nextDays
+    .map((d, i) => {
+      const n = counts[i];
+      const w = Math.round((n / maxC) * 100);
+      return `<button type="button" class="dbar${n ? "" : " zero"}" data-day="${ymd(d)}">
+        <span class="dd">${d.getDate()}</span>
+        <span class="dw">${WEEKDAY[(d.getDay() + 6) % 7].slice(1)}</span>
+        <i class="dfill" style="--w:${n ? w : 0}"></i>
+        <b>${n || ""}</b>
+      </button>`;
+    })
+    .join("");
+
+  const catTotal = month.length;
+  const catRows = Object.keys(CATS)
+    .map((k) => {
+      const n = month.filter((e) => (e.category || "other") === k).length;
+      const pct = catTotal ? Math.round((n / catTotal) * 100) : 0;
+      return `<div class="dcat" style="--c:${CATS[k].c}"><i></i><span>${CATS[k].n}</span><b>${n}</b><em style="--w:${pct}%"></em></div>`;
+    })
+    .join("");
+
+  const nextTxt = upcoming ? `${hm(new Date(upcoming.start_at))} ${upcoming.title}` : "没有待办";
+
+  return `<div class="dash">
+    <div class="dash-kpis">
+      <div class="kpi"><span>今天</span><b>${todays.length}<i>场</i></b></div>
+      <div class="kpi"><span>本周</span><b>${week.length}<i>场</i></b></div>
+      <div class="kpi"><span>待确认</span><b class="${pending ? "warn" : ""}">${pending}<i>场</i></b></div>
+      <div class="kpi wide"><span>下一场</span><b class="next">${esc(nextTxt)}</b></div>
+    </div>
+    <div class="dash-grid">
+      <section class="dcard">
+        <header><h2>今天</h2><em>${todays.length ? todays.length + " 场" : ""}</em></header>
+        <div class="dlist">${rows || '<p class="dempty">今天没有日程</p>'}</div>
+      </section>
+      <section class="dcard">
+        <header><h2>未来 7 天</h2><em>共 ${counts.reduce((a, b) => a + b, 0)} 场</em></header>
+        <div class="dbars">${bars}</div>
+      </section>
+    </div>
+    <section class="dcard">
+      <header><h2>本月类别</h2><em>${catTotal} 场</em></header>
+      <div class="dcats">${catRows}</div>
+    </section>
+  </div>`;
+}
+
 function renderList() {
   const byDay = eventsByDay(visibleEvents());
   const keys = [...byDay.keys()].sort();
@@ -1057,6 +1166,21 @@ async function loadNet() {
 function renderTitle() {
   const c = S.cursor;
   const t = $("#periodTitle");
+  const nav = $(".titlebar .nav");
+  if (S.view === "dash") {
+    // 看板不分"上一个月/下一个"，标题写今天，翻页按钮让位
+    const now = new Date();
+    t.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 周${
+      WEEKDAY[(now.getDay() + 6) % 7].slice(1)
+    }`;
+    if (nav) nav.style.visibility = "hidden";
+    if (t.textContent !== S._titleShown) {
+      S._titleShown = t.textContent;
+      if (!S._quiet) replayAnim(t, "anim");
+    }
+    return;
+  }
+  if (nav) nav.style.visibility = "";
   if (S.view === "month" || S.view === "list") {
     t.textContent = `${c.getFullYear()}年${c.getMonth() + 1}月`;
   } else if (S.view === "week") {
@@ -1099,7 +1223,9 @@ function render() {
   $$("#viewSeg button").forEach((btn) => btn.classList.toggle("on", btn.dataset.view === S.view));
   const board = $("#board");
 
-  if (S.view === "month") {
+  if (S.view === "dash") {
+    board.innerHTML = renderDash();
+  } else if (S.view === "month") {
     board.innerHTML = renderMonth();
     requestAnimationFrame(fitMonthCells);
   } else if (S.view === "week") {
@@ -1693,7 +1819,7 @@ async function removeEvent() {
 /* ───────────── 导出 / 复制 ───────────── */
 
 async function exportXlsx() {
-  const [from, to] = rangeOf(S.view === "list" ? "month" : S.view, S.cursor);
+  const [from, to] = rangeOf(S.view === "list" || S.view === "dash" ? "month" : S.view, S.cursor);
   const url = `/api/export.xlsx?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(
     to.toISOString()
   )}`;
@@ -1713,7 +1839,7 @@ async function exportXlsx() {
 }
 
 async function exportIcs() {
-  const [from, to] = rangeOf(S.view === "list" ? "month" : S.view, S.cursor);
+  const [from, to] = rangeOf(S.view === "list" || S.view === "dash" ? "month" : S.view, S.cursor);
   const url = `/api/export.ics?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(
     to.toISOString()
   )}`;
@@ -2444,6 +2570,17 @@ function bind() {
       const item = S.events.find((x) => x.id === Number(open.dataset.open));
       if (item) openSheet(item);
       closePopover();
+      return;
+    }
+    const dayBtn = ev.target.closest("[data-day]");
+    if (dayBtn) {
+      const d = parseDate(dayBtn.dataset.day);
+      S.view = "day";
+      S.selected = d;
+      S.cursor = d;
+      if (S.panelTab === "today" && !sameDay(d, new Date())) S.panelTab = "all";
+      closePopover();
+      refresh();
       return;
     }
     const more = ev.target.closest("[data-more]");
